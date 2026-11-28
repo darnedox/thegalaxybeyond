@@ -36,7 +36,7 @@ function onPeerState(id, raw) {
   const seen = NET.seen[id] || (NET.seen[id] = new Set());
   for (const h of st.hits) {
     if (h.to !== NET.id || seen.has(h.s)) continue; seen.add(h.s);
-    if (NET.pvp && st.pvp && mode === 'planet' && P && st.g === GALAXY_SEED && st.p === P.p.id) hurtPlayer(h.d, `${st.n} hit you!`);
+    if (NET.pvp && st.pvp && mode === 'planet' && P && st.g === GALAXY_SEED && st.p === P.p.id) hurtPlayer(h.d, `${st.n} hit you!`, true);
   }
   if (seen.size > 200) NET.seen[id] = new Set([...seen].slice(-100));
 }

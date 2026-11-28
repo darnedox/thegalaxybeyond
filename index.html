@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>The Galaxy Beyond</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -242,13 +243,39 @@ body.touch #flight{transform:translateX(-50%) scale(.66);transform-origin:bottom
 body.touch #nav{transform:scale(.8);transform-origin:top left}
 body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
+
+/* 2.0: difficulty, Mission Log, Reward Multiplier, What's new */
+.diffPick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.diffBtn{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.18);color:var(--ink);border-radius:999px;padding:7px 14px;font:700 15px var(--ui);cursor:pointer}
+.diffBtn span{font-size:18px}
+.diffBtn.on{border-color:var(--dc);background:color-mix(in srgb,var(--dc) 22%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--dc) 45%,transparent)}
+#diffRow{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:560px;text-align:center}
+.diffDesc{min-height:1.4em;font-size:13px}
+#pauseBox .diffPick{justify-content:flex-start}
+#rmBadge{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));font:700 15px var(--ui);color:#2a1a00;background:linear-gradient(90deg,#ffd34d,#ff9a4a);padding:5px 14px;border-radius:999px;box-shadow:0 0 22px rgba(255,211,77,.55);pointer-events:none}
+.logGoal{background:rgba(90,255,200,.08);border:1px solid rgba(90,255,200,.35);border-radius:10px;padding:10px 12px}
+.logTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.logTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.logTile{background:rgba(255,255,255,.05);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.logTile span{font-size:22px}.logTile b{font-size:18px}.logTile small{font-size:11px;color:var(--dim)}
+.logSystems{display:flex;flex-direction:column;gap:6px}
+.logSys{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;font-size:14px}
+.logSys .bar{height:8px}.logSys.locked{opacity:.5}.logSys b{text-align:right}
+.logTough{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
+.newHero{text-align:center;padding:22px 16px 8px;background:radial-gradient(ellipse at center,rgba(255,211,77,.25),transparent 70%)}
+.newBig{font-family:var(--display);font-size:clamp(64px,14vw,120px);line-height:1;background:linear-gradient(180deg,#fff 0%,#ffd34d 55%,#ff5a7a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 30px rgba(255,90,122,.5));animation:newPop .8s ease}
+.newSub{font-family:var(--display);font-size:22px;color:var(--mint)}
+@keyframes newPop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.newBig{animation:none}}
+.newItem{display:flex;gap:12px;align-items:flex-start}.newItem span{font-size:24px;flex:none;width:72px;text-align:center}
+#newBox{z-index:40}
 </style>
 
 <div id="game"></div>
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 1.9</div>
+<div id="verTag">Update 2.0</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -297,6 +324,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
       <div id="buildInfo"></div>
     </div>
     <div id="hotbar"></div>
+    <div id="rmBadge" hidden></div>
     <div id="lockHint" hidden>Click to look around</div>
   </div>
   <div id="prompt"></div>
@@ -327,12 +355,13 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 1.9</div>
+  <div id="verBig">Update 2.0 · The Big One</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
     <input id="uname" maxlength="14" placeholder="Type your username" autocomplete="off" spellcheck="false">
   </div>
+  <div id="diffRow"><div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div></div>
   <div class="row">
     <button id="bStart" class="btn" type="button">Start mission</button>
     <button id="bFriends" class="btn alt" type="button">Play with friends</button>
@@ -351,7 +380,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <input id="seedIn" maxlength="6" inputmode="numeric" placeholder="any number" autocomplete="off" style="width:110px">
     <button id="bSeed" class="btn ghost small" type="button">New galaxy</button>
     <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button></div>
-  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 1.7</span></div>
+  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.0</span></div>
 </div>
 
 <div id="invBox" class="sheet" hidden>
@@ -419,11 +448,13 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 1.9</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.0</span></header>
     <div class="cardbody">
+      <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
       <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
+        <button class="btn alt" id="bLog" type="button">Mission Log (J)</button>
         <button class="btn ghost" id="bTitle" type="button">Title screen</button>
         <button class="btn ghost" id="bSkipTut" type="button" hidden>Skip tutorial</button>
       </div>
@@ -436,6 +467,28 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <header><h3>Beyond the galaxy!</h3></header>
     <div class="cardbody" id="endBody"></div>
     <div class="keys" style="display:flex;justify-content:flex-end;gap:8px"><button class="btn alt" id="bReturn" type="button">Go home to Earth</button></div>
+  </div>
+</div>
+
+<div id="logBox" class="sheet" hidden>
+  <div class="box" style="width:min(720px,100%)">
+    <header><h3>Mission Log</h3><button class="btn ghost small" id="logClose" type="button">Close (J)</button></header>
+    <div class="cardbody" id="logBody" style="overflow:auto"></div>
+  </div>
+</div>
+
+<div id="newBox" class="sheet" hidden>
+  <div class="box" style="width:min(600px,100%)">
+    <div class="newHero"><div class="newBig">2.0</div><div class="newSub">The Big One is here!</div></div>
+    <div class="cardbody" style="overflow:auto">
+      <div class="newItem"><span>🎮</span><div><b>Pick your difficulty</b><br>Apprentice, Explorer or Stuntman. Change it any time in the pause menu.</div></div>
+      <div class="newItem"><span>👑</span><div><b>Bosses go easier on you</b><br>Lose to the same boss 5 times and it gets weaker.</div></div>
+      <div class="newItem"><span>✨</span><div><b>Reward Multiplier</b><br>Beat bosses on Stuntman to earn x2 mining for 5 minutes. Press X on a planet.</div></div>
+      <div class="newItem"><span>☄️</span><div><b>Asteroid treasure</b><br>Glowing crystals hide inside asteroid belts. Dodge the rocks to grab rare minerals and orbs!</div></div>
+      <div class="newItem"><span>📖</span><div><b>Mission Log</b><br>Press J to see your next goal, time played, knock-outs and bosses beaten.</div></div>
+      <div class="sub">Old saves are safe and start on Explorer.</div>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="newClose" type="button">Let's go! (Enter)</button></div>
+    </div>
   </div>
 </div>
 
@@ -2814,7 +2867,7 @@ function updateSpace(dt, time) {
       break;
     }
   }
-  systemsTick(dt, time);
+  systemsTick(dt, time); beltTick(dt, time);
   // edge gate
   edgeGate.userData.portalMat.uniforms.t.value = time; edgeGate.userData.portalMat.uniforms.open.value = 1;
   edgeGate.rotation.z += dt * 0.05;
@@ -3836,9 +3889,9 @@ function breakBlock(hit) {
   const color = b >= B.ORE ? MINERALS[P.p.minerals[b - B.ORE]].hex : blockSwatch(b);
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, color, 18);
   if (b >= B.ORE) {
-    const m = MINERALS[P.p.minerals[b - B.ORE]], first = addMineral(m.id, 1);
-    if (first) toast(`NEW MINERAL: ${m.name}! (tier ${m.tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+1 ${m.name}`);
-  } else { addBlock(b === B.TOP ? B.SOIL : b, 1); pickupToast(`+1 ${BLOCK_INFO[b === B.TOP ? B.SOIL : b].name}`); }
+    const m = MINERALS[P.p.minerals[b - B.ORE]], k = mineMul(), first = addMineral(m.id, k); // 2.0: Reward Multiplier doubles mining
+    if (first) toast(`NEW MINERAL: ${m.name}! (tier ${m.tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+${k} ${m.name}`);
+  } else { const k = mineMul(); addBlock(b === B.TOP ? B.SOIL : b, k); pickupToast(`+${k} ${BLOCK_INFO[b === B.TOP ? B.SOIL : b].name}`); }
   tutEvent('mine'); renderHotbar(); queueSave();
 }
 function placeBlock(hit) {
@@ -4194,7 +4247,7 @@ const HELPER_NAMES = ['Zib', 'Pom', 'Krill', 'Nubs', 'Vee', 'Tork', 'Lumo', 'Bif
 const CLS = ['miner', 'fighter', 'builder', 'farmer'];
 
 /* ---------- monsters ---------- */
-function mobStats() { const t = P.p.tier; return { hp: 18 + t * 14, dmg: 5 + t * 3 }; }
+function mobStats() { const t = P.p.tier; return { hp: Math.round((18 + t * 14) * diff().mobHp), dmg: 5 + t * 3 }; }
 function spawnMob(initial) {
   const th = P.p.theme, st = mobStats();
   for (let tries = 0; tries < 30; tries++) {
@@ -4354,25 +4407,26 @@ function updateBolts(dt) {
 
 /* ---------- player health ---------- */
 let hurtMsgT = 0;
-function hurtPlayer(dmg, msg) {
+function hurtPlayer(dmg, msg, pvp) {
   if (PL.deadT > 0 || mode !== 'planet') return;
+  if (!pvp) dmg = diffDamage(dmg); // 2.0: difficulty + boss mercy
   const red = gearStats().armorRed, real = dmg * (1 - red);
   PL.hp -= real; PL.lastHit = nowT; SFX.hurt();
   const h = $('hurt'); h.style.opacity = 1; clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 160);
   if (msg && nowT > hurtMsgT) { hurtMsgT = nowT + 4; toast(msg, 'bad'); }
   if (PL.hp <= 0) {
-    PL.hp = 0; PL.deadT = 2.6; SFX.die(); mouse.L = false;
+    PL.hp = 0; PL.deadT = 2.6; SFX.die(); mouse.L = false; onPlayerKO();
     banner('Knocked out!', 'Your suit beams you back to your rocket…', 2400);
   }
 }
 function respawnPlayer() {
   PL.pos.set(P.spawn.x + 2.2, P.spawn.y, P.spawn.z + 2.2); PL.vel.set(0, 0, 0); PL.hp = PL.maxHp; PL.lastHit = -99; PL.air = 20;
   const broke = [];
-  for (const k of ['tool', 'weapon', 'armor']) { const it = save.gear[k]; if (!it) continue; it.dur -= 20; if (it.dur <= 0) { broke.push(`${MINERALS[it.mineral].name} ${GEAR_NAMES[k]}`); save.gear[k] = null; } }
+  for (const k of ['tool', 'weapon', 'armor']) { const it = save.gear[k]; if (!it) continue; it.dur -= diff().dur; if (it.dur <= 0) { broke.push(`${MINERALS[it.mineral].name} ${GEAR_NAMES[k]}`); save.gear[k] = null; } }
   if (broke.length) toast(`Oh no! Your ${broke.join(' and ')} broke. Craft a new one at the workshop (C).`, 'bad');
   else if (save.gear.tool || save.gear.weapon || save.gear.armor) toast('Your gear lost some durability. Repair it in the workshop (C).', 'bad');
   if (P.boss && !P.boss.dead) { P.boss.hp = P.boss.maxHp; P.boss.awake = false; P.boss.enraged = false; P.boss.phase = 1; P.boss.dash = null; P.boss.slamT = 7; P.boss.dashT = 9; P.boss.sig = null; P.boss.sigT = 5; P.boss.g.visible = true; if (P.boss.g.userData.ghost) P.boss.g.userData.coreMat.opacity = 0.8; if (P.boss.wave) { P.scene.remove(P.boss.wave.ring); P.boss.wave = null; } $('bossBar').hidden = true; setMusicIntensity(1); }
-  writeSave(); updateGearLine();
+  afterRespawn(); writeSave(); updateGearLine();
 }
 
 /* ---------- village + boss ---------- */
@@ -4392,7 +4446,7 @@ function setupVillage() {
     fragmentShader: 'uniform float t; uniform vec3 c; uniform float a; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f = pow(1.0-abs(dot(vN,vV)),2.0); float hex = 0.5+0.5*sin(vP.x*3.0+t*2.0)*sin(vP.y*3.0-t)*sin(vP.z*3.0+t*1.3); gl_FragColor = vec4(c*(0.15+f*0.9+hex*0.12), (0.12+f*0.7)*a); }' });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10.6, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), dm); dome.position.set(vc.x, vc.y - 1.2, vc.z); P.scene.add(dome); P.dome = dome;
   // boss guards the village, between it and your rocket
-  const th = p.theme, g = buildBoss(th), hp = 520 + p.tier * 260;
+  const th = p.theme, g = buildBoss(th), hp = bossMaxHp(p); // 2.0: difficulty + boss mercy
   _v.set(P.spawn.x - vc.x, 0, P.spawn.z - vc.z).normalize();
   const gx = vc.x + _v.x * 15, gz = vc.z + _v.z * 15;
   g.position.set(gx, groundY(gx, gz) + (g.userData.hover || 4.5), gz); P.scene.add(g);
@@ -4570,7 +4624,7 @@ function defeatBoss() {
   SFX.win(); setMusicIntensity(1); $('bossBar').hidden = true;
   const at = b.g.position.clone();
   for (let k = 0; k < 4; k++) setTimeout(() => P && P.parts.burst(at.x + (Math.random() - 0.5) * 3, at.y + (Math.random() - 0.5) * 3, at.z + (Math.random() - 0.5) * 3, p.theme.boss.accent, 40, 9), k * 180);
-  P.scene.remove(b.g);
+  P.scene.remove(b.g); onBossBeaten(false);
   for (let k = 0; k < 5; k++) spawnDrop('orb', 0, at);
   spawnDrop('mineral', p.minerals[3], at); spawnDrop('mineral', p.minerals[3], at); spawnDrop('mineral', p.minerals[2], at);
   if (!save.saved.includes(p.id)) {
@@ -4740,7 +4794,7 @@ function spawnUltra() {
   const g = buildUltra(c); g.position.set(best.x, best.gy + 7, best.z); P.scene.add(g);
   const tag = textSprite('ULTRA BOSS', '#ffd23a', 2.4); tag.position.y = 8.5; g.add(tag);
   const tag2 = textSprite(name, '#ff9fe8', 2); tag2.position.y = 7.2; g.add(tag2);
-  const hp = 9000;
+  const hp = Math.round(9000 * diff().bossHp);
   P.ultra = { g, c, name, hp, maxHp: hp, awake: false, dead: false, home: new V3(best.x, best.gy, best.z), atkT: 2, rainT: 6, sumT: 12, beamT: 9, hitT: 0, ang: 0, rage: false };
 }
 function wakeUltra() {
@@ -4810,7 +4864,7 @@ function defeatUltra() {
   for (let k = 0; k < 15; k++) spawnDrop('orb', 0, at);
   for (let k = 0; k < 4; k++) spawnDrop('mineral', p.minerals[3], at);
   spawnDrop('mineral', MINERAL_COUNT - 1, at); spawnDrop('mineral', MINERAL_COUNT - 2, at);
-  (save.ultra = save.ultra || []).push(ultraKey(p)); save.ultraKills = (save.ultraKills || 0) + 1; writeSave();
+  (save.ultra = save.ultra || []).push(ultraKey(p)); save.ultraKills = (save.ultraKills || 0) + 1; onBossBeaten(true);
   banner('ULTRA BOSS DEFEATED!', `You beat ${u.name}! Grab the 15 enchant orbs and the rarest minerals in the galaxy.`, 4200);
 }
 /* ---------- BUILDER ORDERS (1.6.5): press H, pick a building, your builders build it ---------- */
@@ -5286,6 +5340,222 @@ function tutRender() {
   $('tutText').innerHTML = text + (TOUCH ? '' : '<div class="tutSub">Press <kbd>Esc</kbd> to pause or skip.</div>');
   TUT.el.classList.remove('pop'); void TUT.el.offsetWidth; TUT.el.classList.add('pop');
 }
+/* ---------- 2.0: DIFFICULTY MODES, BOSS MERCY, REWARD MULTIPLIER, ASTEROID TREASURE, MISSION LOG ----------
+   David Jr's design (2026-11-27):
+   - Difficulty modes Apprentice, Explorer, Stuntman. Change any time (title screen, pause menu, Mission Log).
+   - Lose to the same boss 5 times and it gets easier (and again at 10).
+   - Stuntman reward: beat a boss to earn a "Reward Multiplier" that doubles mining for 5 minutes on planets.
+   - Risky choice: fly through asteroid belts to grab glowing treasure crystals.
+   - Track deaths, time played and bosses defeated (Mission Log, J key).
+   Save fields (old saves get defaults in diffInit): diff, stats {deaths,time,bosses}, bossLoss {seed:planet: n},
+   rmult (multipliers you own), rmultT (seconds left on the active one), seen20 (saw the 2.0 splash). */
+const DIFFS = {
+  apprentice: { name: 'Apprentice', icon: '🛡️', dmg: 0.55, bossHp: 0.7, mobHp: 0.7, dur: 10, col: '#5affc8',
+    desc: 'Monsters and bosses hit softer and have less health. Gear wears out slower.' },
+  explorer: { name: 'Explorer', icon: '🧭', dmg: 1, bossHp: 1, mobHp: 1, dur: 20, col: '#ffd34d',
+    desc: 'The normal game.' },
+  stuntman: { name: 'Stuntman', icon: '🔥', dmg: 1.4, bossHp: 1.35, mobHp: 1.3, dur: 25, col: '#ff5a7a',
+    desc: 'Tougher monsters and bosses. Every boss you beat gives a Reward Multiplier (x2 mining for 5 minutes). Asteroid treasure counts double.' }
+};
+const DIFF_KEYS = ['apprentice', 'explorer', 'stuntman'];
+const RMULT_TIME = 300;
+function diff() { return DIFFS[save.diff] || DIFFS.explorer; }
+function diffInit() {
+  if (!SHEETS.includes('logBox')) SHEETS.push('logBox');
+  if (!DIFFS[save.diff]) save.diff = 'explorer'; // old saves start on Explorer
+  if (!save.stats || typeof save.stats !== 'object') save.stats = { deaths: 0, time: 0, bosses: save.saved.length + (save.ultraKills || 0) };
+  if (!save.bossLoss || typeof save.bossLoss !== 'object') save.bossLoss = {};
+  save.rmult = save.rmult | 0; save.rmultT = Math.max(0, +save.rmultT || 0);
+}
+function setDiff(k) {
+  if (!DIFFS[k] || save.diff === k) return;
+  save.diff = k; writeSave(); renderDiffPickers(); updateGearLine();
+  if (mode === 'space' || mode === 'planet') toast(`Difficulty: ${DIFFS[k].name}. ${k === 'stuntman' ? 'Good luck, daredevil!' : k === 'apprentice' ? 'Take it easy and learn the ropes.' : 'The normal game.'}`, 'gold');
+}
+
+/* boss mercy */
+function lossKey(p) { return `${GALAXY_SEED}:${p.id}`; }
+function bossLosses(p) { return (save.bossLoss && save.bossLoss[lossKey(p)]) || 0; }
+function mercyLevel(p) { return Math.min(2, Math.floor(bossLosses(p) / 5)); }
+function mercyMul(p) { return [1, 0.8, 0.65][mercyLevel(p)]; }
+function bossMaxHp(p) { return Math.round((520 + p.tier * 260) * diff().bossHp * mercyMul(p)); }
+function bossFightOn() { return P && P.boss && !P.boss.dead && P.boss.awake; }
+// damage you take, after difficulty and boss mercy (PvP hits are left alone)
+function diffDamage(dmg) { let k = diff().dmg; if (bossFightOn()) k *= mercyMul(P.p); return dmg * k; }
+function onPlayerKO() {
+  save.stats.deaths++;
+  if (bossFightOn()) {
+    const p = P.p, before = mercyLevel(p); save.bossLoss[lossKey(p)] = bossLosses(p) + 1;
+    if (mercyLevel(p) > before) P.mercyMsg = true;
+  }
+  writeSave();
+}
+function afterRespawn() {
+  if (P && P.boss && !P.boss.dead) { P.boss.maxHp = P.boss.hp = bossMaxHp(P.p); }
+  if (P && P.mercyMsg) {
+    P.mercyMsg = false; const n = bossLosses(P.p);
+    setTimeout(() => banner('The boss is getting tired!', `You've tried ${n} times. ${P ? P.p.theme.boss.name : 'The boss'} now has less health and hits softer. You can do this!`, 4200), 600);
+  }
+}
+function onBossBeaten(ultra) {
+  save.stats.bosses++;
+  if (!ultra && P) delete save.bossLoss[lossKey(P.p)];
+  if (save.diff === 'stuntman') {
+    save.rmult += ultra ? 2 : 1;
+    setTimeout(() => toast(`STUNTMAN REWARD: ${ultra ? '2 Reward Multipliers' : 'a Reward Multiplier'}! Press X on a planet for x2 mining for 5 minutes.`, 'gold'), 2600);
+  }
+  writeSave();
+}
+
+/* reward multiplier */
+function rmultOn() { return save.rmultT > 0; }
+function mineMul() { return rmultOn() ? 2 : 1; }
+function useRmult() {
+  if (rmultOn()) { toast(`Your Reward Multiplier is already on (${fmtTime(save.rmultT)} left).`); return; }
+  if (!save.rmult) { toast('You have no Reward Multipliers. Beat bosses on Stuntman to earn them!'); return; }
+  save.rmult--; save.rmultT = RMULT_TIME; writeSave(); SFX.orb();
+  banner('x2 MINING!', 'Reward Multiplier on: everything you mine counts double for 5 minutes of planet time.', 2800);
+  renderLog();
+}
+function fmtTime(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60; return h ? `${h}h ${m}m` : `${m}:${String(ss).padStart(2, '0')}`; }
+function diffTick(dt) {
+  if (mode === 'space' || mode === 'planet') save.stats.time += dt;
+  const badge = $('rmBadge');
+  if (save.rmultT > 0 && mode === 'planet') {
+    save.rmultT = Math.max(0, save.rmultT - dt);
+    if (save.rmultT <= 0) { toast('Your Reward Multiplier ran out.', 'bad'); writeSave(); }
+  }
+  const show = mode === 'planet' && save.rmultT > 0;
+  badge.hidden = !show; if (show) { const t = `x2 MINING · ${fmtTime(save.rmultT)}`; if (badge.textContent !== t) badge.textContent = t; }
+}
+
+/* asteroid treasure: a glowing crystal hides in the middle of every asteroid field, wrapped in extra rocks */
+const belts = (() => {
+  const r = mulberry32(2020), list = [];
+  const fields = [];
+  for (let i = 0; i < PLANETS.length - 1; i++) fields.push({ c: PLANETS[i].pos.clone().lerp(PLANETS[i + 1].pos, 0.5), p: PLANETS[i + 1] });
+  fields.push({ c: START.clone().lerp(PLANETS[0].pos, 0.6), p: PLANETS[0] });
+  fields.push({ c: PLANETS[PLANETS.length - 1].pos.clone().lerp(EDGE_GATE, 0.5), p: PLANETS[PLANETS.length - 1] });
+  const geo = new THREE.OctahedronGeometry(1, 0); geo.scale(0.7, 1.4, 0.7);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff' }), fields.length);
+  mesh.frustumCulled = false;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(), col = new THREE.Color();
+  fields.forEach((f, i) => {
+    const pos = new V3(f.c.x + (r() - 0.5) * 120, f.c.y + (r() - 0.5) * 80, f.c.z + (r() - 0.5) * 120);
+    const min = MINERALS[f.p.minerals[3]], hex = min ? min.hex : '#9ff';
+    const glow = glowSprite(hex, 90, 0.85); glow.position.copy(pos); space.add(glow);
+    col.set(hex); mesh.setColorAt(i, col);
+    list.push({ pos, p: f.p, hex, glow, alive: true, spin: r() * 6 });
+  });
+  // guard rocks: a tight ring of asteroids around each crystal (reuses the asteroid look)
+  const rockGeo = asteroids.mesh.geometry, per = 10;
+  const rocks = new THREE.InstancedMesh(rockGeo, asteroids.mesh.material, list.length * per); rocks.frustumCulled = false;
+  const rockList = [];
+  list.forEach(t => { for (let k = 0; k < per; k++) {
+    const a = r() * Math.PI * 2, b = (r() - 0.5) * 1.6, rad = 38 + r() * 40;
+    const pos = new V3(t.pos.x + Math.cos(a) * Math.cos(b) * rad, t.pos.y + Math.sin(b) * rad, t.pos.z + Math.sin(a) * Math.cos(b) * rad);
+    const size = 5 + r() * 9; rockList.push({ pos, size, rot: new THREE.Euler(r() * 6, r() * 6, r() * 6), spin: new V3((r() - 0.5) * 0.8, (r() - 0.5) * 0.8, 0), alive: true, guard: true });
+    col.setHSL(0.05 + r() * 0.05, 0.2, 0.3 + r() * 0.2); rocks.setColorAt(rockList.length - 1, col);
+  } });
+  space.add(mesh); space.add(rocks);
+  // guard rocks join the normal asteroid list for crashes, but draw with their own mesh
+  function update(dt, time) {
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i]; t.spin += dt * 1.5; q.setFromEuler(new THREE.Euler(0, t.spin, 0.3)); sc.setScalar(t.alive ? 6 + Math.sin(time * 3 + i) * 0.8 : 0.0001);
+      m4.compose(t.pos, q, sc); mesh.setMatrixAt(i, m4); t.glow.visible = t.alive;
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < rockList.length; i++) {
+      const a = rockList[i]; a.rot.x += a.spin.x * dt; a.rot.y += a.spin.y * dt; q.setFromEuler(a.rot); sc.setScalar(a.alive ? a.size : 0.0001);
+      m4.compose(a.pos, q, sc); rocks.setMatrixAt(i, m4);
+    }
+    rocks.instanceMatrix.needsUpdate = true;
+  }
+  return { list, rockList, update };
+})();
+function beltTick(dt, time) {
+  belts.update(dt, time);
+  if (mode !== 'space') return;
+  const s = ship, st = shipStats(), sp = s.g.position;
+  for (const a of belts.rockList) {
+    if (!a.alive) continue; const rr = a.size + 3.2;
+    if (Math.abs(a.pos.x - sp.x) > rr || Math.abs(a.pos.z - sp.z) > rr || Math.abs(a.pos.y - sp.y) > rr) continue;
+    if (a.pos.distanceToSquared(sp) < rr * rr) {
+      a.alive = false; const dmg = (6 + Math.abs(s.vel) * 0.05 + a.size * 0.6) * (save.diff === 'apprentice' ? 0.6 : save.diff === 'stuntman' ? 1.3 : 1);
+      s.hull -= dmg; s.vel *= 0.35; s.shake = 0.7; SFX.crash();
+      toast(s.hull > 0 ? `Asteroid hit! Hull ${Math.max(0, Math.round(s.hull))}/${st.hullMax}` : 'Hull broken!', 'bad');
+      setTimeout(() => { a.alive = true; }, 45000);
+      if (s.hull <= 0) emergencyWarp();
+      break;
+    }
+  }
+  for (const t of belts.list) {
+    if (!t.alive) continue;
+    if (t.pos.distanceToSquared(sp) < 22 * 22) {
+      t.alive = false; setTimeout(() => { t.alive = true; }, 180000);
+      const k = save.diff === 'stuntman' ? 2 : 1, id = t.p.minerals[3], m = MINERALS[id], n = 3 * k, orbs = 2 * k;
+      const first = addMineral(id, n); save.orbs += orbs; save.stats.crystals = (save.stats.crystals || 0) + 1; writeSave();
+      SFX.orb(); for (let i = 0; i < 50; i++) trail.emit(t.pos, tmpB.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(80), t.hex);
+      toast(`ASTEROID TREASURE! +${n} ${m.name}${first ? ' (NEW!)' : ''} and +${orbs} enchant orbs`, 'gold');
+    }
+  }
+}
+
+/* difficulty pickers (title screen + pause menu + Mission Log) */
+function diffPickerHtml() {
+  return DIFF_KEYS.map(k => { const d = DIFFS[k], on = (save.diff || 'explorer') === k;
+    return `<button type="button" class="diffBtn${on ? ' on' : ''}" data-diff="${k}" aria-pressed="${on}" style="--dc:${d.col}"><span>${d.icon}</span><b>${d.name}</b></button>`; }).join('');
+}
+function renderDiffPickers() {
+  document.querySelectorAll('.diffPick').forEach(el => { el.innerHTML = diffPickerHtml(); });
+  document.querySelectorAll('.diffDesc').forEach(el => { el.textContent = diff().desc; });
+  if (!$('logBox').hidden) renderLog();
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-diff]'); if (!b) return; audioInit(); SFX.place(); setDiff(b.dataset.diff); b.blur(); });
+
+/* Mission Log */
+function nextGoalText() {
+  if (tutActive()) return 'Finish the tutorial on Earth.';
+  for (let s = 0; s < SYSTEMS.length; s++) if (!sysDone(s)) {
+    const t = sysTodoText(s);
+    return `${SYSTEMS[s].name} System: ${t}. Then the warp gate to ${SYSTEMS[s + 1] ? SYSTEMS[s + 1].name : 'the Edge Gate'} opens.`;
+  }
+  return save.leftGalaxy ? 'You left the galaxy! Explore new galaxies with a new galaxy seed on the title screen.' : 'Every system is done! Fly to the Edge Gate and leave the galaxy.';
+}
+function renderLog() {
+  const st = save.stats, bossTotal = PLANETS.filter(p => p.boss).length;
+  const tiles = [['⏱️', 'Time played', fmtTime(st.time)], ['💀', 'Knock-outs', st.deaths], ['👑', 'Bosses beaten', st.bosses],
+    ['🏡', 'Villages saved', `${save.saved.length}/${bossTotal}`], ['🪐', 'Planets explored', `${save.visited.length}/${PLANETS.length}`], ['💎', 'Minerals found', `${mineralsFound()}/200`],
+    ['☄️', 'Asteroid treasures', st.crystals || 0], ['✨', 'Reward Multipliers', save.rmult]];
+  const sys = SYSTEMS.map((sy, s) => { const n = sysCount(s), tot = sy.planets.length, open = sysOpen(s);
+    return `<div class="logSys${open ? '' : ' locked'}"><span>${open ? (n === tot ? '✅' : '🟢') : '🔒'} ${escapeHtml(sy.name)}</span><div class="bar"><i style="width:${n / tot * 100}%;background:${SUN_COLORS[s % SUN_COLORS.length]}"></i></div><b>${n}/${tot}</b></div>`; }).join('');
+  const tough = PLANETS.filter(p => bossLosses(p) > 0 && !save.saved.includes(p.id)).sort((a, b) => bossLosses(b) - bossLosses(a)).slice(0, 3)
+    .map(p => { const n = bossLosses(p), lv = mercyLevel(p); return `<li>${escapeHtml(p.theme.boss.name)} on ${escapeHtml(p.name)}: ${n} tr${n > 1 ? 'ies' : 'y'}${lv ? ` · <span class="good">easier now (${lv === 2 ? 'much ' : ''}weaker)</span>` : ` · gets easier after ${5 - n % 5} more`}</li>`; }).join('');
+  $('logBody').innerHTML = `
+    <div class="logGoal"><div class="lbl">Next goal</div>${escapeHtml(nextGoalText())}</div>
+    <div class="logTiles">${tiles.map(t => `<div class="logTile"><span>${t[0]}</span><b>${t[2]}</b><small>${t[1]}</small></div>`).join('')}</div>
+    <h4>Solar systems</h4><div class="logSystems">${sys}</div>
+    ${tough ? `<h4>Tough bosses</h4><ul class="logTough">${tough}</ul>` : ''}
+    <h4>Difficulty</h4><div class="diffPick"></div><div class="diffDesc sub"></div>
+    <div class="row" style="justify-content:flex-start;margin-top:8px">
+      <button class="btn${save.rmult && !rmultOn() ? '' : ' ghost'}" id="bUseRm" type="button" ${save.rmult && !rmultOn() ? '' : 'disabled'}>${rmultOn() ? `x2 mining on · ${fmtTime(save.rmultT)}` : `Use Reward Multiplier (X) · ${save.rmult} left`}</button>
+    </div>`;
+  $('logBody').querySelector('.diffPick').innerHTML = diffPickerHtml(); $('logBody').querySelector('.diffDesc').textContent = diff().desc;
+  $('bUseRm').onclick = () => { if (mode !== 'planet') { toast('Use it when you land on a planet. The timer only runs on planets.'); } useRmult(); };
+}
+function openLog() { renderLog(); showSheet('logBox'); }
+
+/* 2.0 celebration splash */
+function showWhatsNew() { if (save.seen20) return; $('newBox').hidden = false; }
+function closeWhatsNew() { $('newBox').hidden = true; save.seen20 = true; writeSave(); }
+
+addEventListener('keydown', e => {
+  if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
+  if (!$('newBox').hidden && (e.code === 'Enter' || e.code === 'Escape')) { e.stopImmediatePropagation(); closeWhatsNew(); return; }
+  if (mode !== 'space' && mode !== 'planet') return;
+  if (e.code === 'KeyJ') { e.stopImmediatePropagation(); if (!$('logBox').hidden) { hideSheet('logBox'); requestLock(); } else if (!uiOpen()) openLog(); }
+  if (e.code === 'KeyX' && !uiOpen() && !CHAT.open) { e.stopImmediatePropagation(); if (mode === 'planet') useRmult(); else toast('Land on a planet first. The Reward Multiplier timer only runs on planets.'); }
+}, true);
 /* ================= UI: toasts, HUD, crafting, runic table, ship parts, map, title ================= */
 const GEAR_NAMES = { tool: 'mining laser', weapon: 'sword', armor: 'armor' };
 const GEAR_COST = { tool: 3, weapon: 4, armor: 6 };
@@ -5459,8 +5729,8 @@ function updateStats() {
   $('stHelpers').textContent = save.helpers.length; $('stOrbs').textContent = save.orbs; $('stMinerals').textContent = `${mineralsFound()}/200`; $('stVisited').textContent = `${save.visited.length}/${PLANETS.length}`;
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
-const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
-const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b><br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
+const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
+const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
 function setHelp() { $('help').innerHTML = mode === 'planet' ? HELP_PLANET : HELP_SPACE; }
 
 /* ---------- title screen ---------- */
@@ -5618,7 +5888,7 @@ function onPeerState(id, raw) {
   const seen = NET.seen[id] || (NET.seen[id] = new Set());
   for (const h of st.hits) {
     if (h.to !== NET.id || seen.has(h.s)) continue; seen.add(h.s);
-    if (NET.pvp && st.pvp && mode === 'planet' && P && st.g === GALAXY_SEED && st.p === P.p.id) hurtPlayer(h.d, `${st.n} hit you!`);
+    if (NET.pvp && st.pvp && mode === 'planet' && P && st.g === GALAXY_SEED && st.p === P.p.id) hurtPlayer(h.d, `${st.n} hit you!`, true);
   }
   if (seen.size > 200) NET.seen[id] = new Set([...seen].slice(-100));
 }
@@ -5897,6 +6167,7 @@ function initTouch() {
       <button data-tap="KeyH" data-p="1">H<small>Builders</small></button>
       <button data-tap="KeyB" data-p="1">B<small>Build</small></button>
       <button data-tap="KeyM">M<small>Map</small></button>
+      <button data-tap="KeyJ">J<small>Log</small></button>
       <button data-tap="KeyV">V<small>View</small></button>
       <button data-tap="KeyU" data-p="1">U<small>Climb</small></button>
       <button data-tap="KeyT" id="tChat" hidden>💬<small>Chat</small></button>
@@ -6079,6 +6350,9 @@ $('mapClose').addEventListener('click', () => { hideSheet('mapBox'); requestLock
 $('crewClose').addEventListener('click', () => { hideSheet('crewBox'); requestLock(); });
 $('landGo').addEventListener('click', () => { if (landTarget) landOn(landTarget); });
 $('bResume').addEventListener('click', () => { hideSheet('pauseBox'); requestLock(); });
+$('bLog').addEventListener('click', () => { hideSheet('pauseBox'); openLog(); });
+$('logClose').addEventListener('click', () => { hideSheet('logBox'); requestLock(); });
+$('newClose').addEventListener('click', () => closeWhatsNew());
 $('bTitle').addEventListener('click', () => { if (P) { disposePlanet(); } resetShipAtStart(); showTitle(); });
 $('bReturn').addEventListener('click', () => returnFromEnding());
 $('bBag').addEventListener('click', () => { if ((mode === 'space' || mode === 'planet') && !uiOpen()) openInv(); });
@@ -6095,7 +6369,7 @@ function main(now) {
     if (mode === 'planet' && P) { updatePlanet(dt, nowT); renderFrame(P.scene, fpsCam, dt); }
     else { updateSpace(dt, nowT); renderFrame(space, spaceCam, dt); }
     if (AU.eng) { const on = mode === 'space' && AU.sfxOn; AU.eng.g.gain.value = on ? 0.03 + Math.min(1, Math.abs(ship.vel) / 600) * 0.06 : 0; AU.eng.o.frequency.value = 40 + Math.abs(ship.vel) * 0.06; }
-    netTick(dt); chatTick(); tutTick(dt);
+    netTick(dt); chatTick(); tutTick(dt); diffTick(dt);
     statT -= dt; if (statT <= 0 && mode !== 'title') { statT = 0.5; updateStats(); }
   } catch (err) { console.error(err); }
 }
@@ -6110,8 +6384,8 @@ function boot() {
     Object.assign(save, save.worlds[GALAXY_SEED] || { visited: [], saved: [], leftGalaxy: false }); save.seed = GALAXY_SEED;
     if (s) writeSave();
   }
-  tutInit();
-  $('loading').hidden = true; showTitle(); requestAnimationFrame(main);
+  tutInit(); diffInit(); renderDiffPickers();
+  $('loading').hidden = true; showTitle(); showWhatsNew(); requestAnimationFrame(main);
   // came back from a lobby warp: connect now
   let lob = null; try { lob = JSON.parse(localStorage.getItem('galaxy-beyond-lobby')); localStorage.removeItem('galaxy-beyond-lobby'); } catch (e) { }
   if (lob && lob.code) { $('lobbyCode').value = lob.code; setTimeout(() => lob.role === 'host' ? netHost(String(lob.code)) : netJoin(), 200); }

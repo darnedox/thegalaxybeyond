@@ -46,7 +46,7 @@ function spawnUltra() {
   const g = buildUltra(c); g.position.set(best.x, best.gy + 7, best.z); P.scene.add(g);
   const tag = textSprite('ULTRA BOSS', '#ffd23a', 2.4); tag.position.y = 8.5; g.add(tag);
   const tag2 = textSprite(name, '#ff9fe8', 2); tag2.position.y = 7.2; g.add(tag2);
-  const hp = 9000;
+  const hp = Math.round(9000 * diff().bossHp);
   P.ultra = { g, c, name, hp, maxHp: hp, awake: false, dead: false, home: new V3(best.x, best.gy, best.z), atkT: 2, rainT: 6, sumT: 12, beamT: 9, hitT: 0, ang: 0, rage: false };
 }
 function wakeUltra() {
@@ -116,6 +116,6 @@ function defeatUltra() {
   for (let k = 0; k < 15; k++) spawnDrop('orb', 0, at);
   for (let k = 0; k < 4; k++) spawnDrop('mineral', p.minerals[3], at);
   spawnDrop('mineral', MINERAL_COUNT - 1, at); spawnDrop('mineral', MINERAL_COUNT - 2, at);
-  (save.ultra = save.ultra || []).push(ultraKey(p)); save.ultraKills = (save.ultraKills || 0) + 1; writeSave();
+  (save.ultra = save.ultra || []).push(ultraKey(p)); save.ultraKills = (save.ultraKills || 0) + 1; onBossBeaten(true);
   banner('ULTRA BOSS DEFEATED!', `You beat ${u.name}! Grab the 15 enchant orbs and the rarest minerals in the galaxy.`, 4200);
 }

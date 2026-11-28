@@ -115,6 +115,9 @@ $('mapClose').addEventListener('click', () => { hideSheet('mapBox'); requestLock
 $('crewClose').addEventListener('click', () => { hideSheet('crewBox'); requestLock(); });
 $('landGo').addEventListener('click', () => { if (landTarget) landOn(landTarget); });
 $('bResume').addEventListener('click', () => { hideSheet('pauseBox'); requestLock(); });
+$('bLog').addEventListener('click', () => { hideSheet('pauseBox'); openLog(); });
+$('logClose').addEventListener('click', () => { hideSheet('logBox'); requestLock(); });
+$('newClose').addEventListener('click', () => closeWhatsNew());
 $('bTitle').addEventListener('click', () => { if (P) { disposePlanet(); } resetShipAtStart(); showTitle(); });
 $('bReturn').addEventListener('click', () => returnFromEnding());
 $('bBag').addEventListener('click', () => { if ((mode === 'space' || mode === 'planet') && !uiOpen()) openInv(); });
@@ -131,7 +134,7 @@ function main(now) {
     if (mode === 'planet' && P) { updatePlanet(dt, nowT); renderFrame(P.scene, fpsCam, dt); }
     else { updateSpace(dt, nowT); renderFrame(space, spaceCam, dt); }
     if (AU.eng) { const on = mode === 'space' && AU.sfxOn; AU.eng.g.gain.value = on ? 0.03 + Math.min(1, Math.abs(ship.vel) / 600) * 0.06 : 0; AU.eng.o.frequency.value = 40 + Math.abs(ship.vel) * 0.06; }
-    netTick(dt); chatTick(); tutTick(dt);
+    netTick(dt); chatTick(); tutTick(dt); diffTick(dt);
     statT -= dt; if (statT <= 0 && mode !== 'title') { statT = 0.5; updateStats(); }
   } catch (err) { console.error(err); }
 }
@@ -146,8 +149,8 @@ function boot() {
     Object.assign(save, save.worlds[GALAXY_SEED] || { visited: [], saved: [], leftGalaxy: false }); save.seed = GALAXY_SEED;
     if (s) writeSave();
   }
-  tutInit();
-  $('loading').hidden = true; showTitle(); requestAnimationFrame(main);
+  tutInit(); diffInit(); renderDiffPickers();
+  $('loading').hidden = true; showTitle(); showWhatsNew(); requestAnimationFrame(main);
   // came back from a lobby warp: connect now
   let lob = null; try { lob = JSON.parse(localStorage.getItem('galaxy-beyond-lobby')); localStorage.removeItem('galaxy-beyond-lobby'); } catch (e) { }
   if (lob && lob.code) { $('lobbyCode').value = lob.code; setTimeout(() => lob.role === 'host' ? netHost(String(lob.code)) : netJoin(), 200); }

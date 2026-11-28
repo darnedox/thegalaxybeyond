@@ -838,9 +838,9 @@ function breakBlock(hit) {
   const color = b >= B.ORE ? MINERALS[P.p.minerals[b - B.ORE]].hex : blockSwatch(b);
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, color, 18);
   if (b >= B.ORE) {
-    const m = MINERALS[P.p.minerals[b - B.ORE]], first = addMineral(m.id, 1);
-    if (first) toast(`NEW MINERAL: ${m.name}! (tier ${m.tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+1 ${m.name}`);
-  } else { addBlock(b === B.TOP ? B.SOIL : b, 1); pickupToast(`+1 ${BLOCK_INFO[b === B.TOP ? B.SOIL : b].name}`); }
+    const m = MINERALS[P.p.minerals[b - B.ORE]], k = mineMul(), first = addMineral(m.id, k); // 2.0: Reward Multiplier doubles mining
+    if (first) toast(`NEW MINERAL: ${m.name}! (tier ${m.tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+${k} ${m.name}`);
+  } else { const k = mineMul(); addBlock(b === B.TOP ? B.SOIL : b, k); pickupToast(`+${k} ${BLOCK_INFO[b === B.TOP ? B.SOIL : b].name}`); }
   tutEvent('mine'); renderHotbar(); queueSave();
 }
 function placeBlock(hit) {

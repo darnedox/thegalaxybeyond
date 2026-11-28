@@ -55,7 +55,7 @@ function updateSpace(dt, time) {
       break;
     }
   }
-  systemsTick(dt, time);
+  systemsTick(dt, time); beltTick(dt, time);
   // edge gate
   edgeGate.userData.portalMat.uniforms.t.value = time; edgeGate.userData.portalMat.uniforms.open.value = 1;
   edgeGate.rotation.z += dt * 0.05;

@@ -5,7 +5,7 @@ const HELPER_NAMES = ['Zib', 'Pom', 'Krill', 'Nubs', 'Vee', 'Tork', 'Lumo', 'Bif
 const CLS = ['miner', 'fighter', 'builder', 'farmer'];
 
 /* ---------- monsters ---------- */
-function mobStats() { const t = P.p.tier; return { hp: 18 + t * 14, dmg: 5 + t * 3 }; }
+function mobStats() { const t = P.p.tier; return { hp: Math.round((18 + t * 14) * diff().mobHp), dmg: 5 + t * 3 }; }
 function spawnMob(initial) {
   const th = P.p.theme, st = mobStats();
   for (let tries = 0; tries < 30; tries++) {
@@ -165,25 +165,26 @@ function updateBolts(dt) {
 
 /* ---------- player health ---------- */
 let hurtMsgT = 0;
-function hurtPlayer(dmg, msg) {
+function hurtPlayer(dmg, msg, pvp) {
   if (PL.deadT > 0 || mode !== 'planet') return;
+  if (!pvp) dmg = diffDamage(dmg); // 2.0: difficulty + boss mercy
   const red = gearStats().armorRed, real = dmg * (1 - red);
   PL.hp -= real; PL.lastHit = nowT; SFX.hurt();
   const h = $('hurt'); h.style.opacity = 1; clearTimeout(h._t); h._t = setTimeout(() => h.style.opacity = 0, 160);
   if (msg && nowT > hurtMsgT) { hurtMsgT = nowT + 4; toast(msg, 'bad'); }
   if (PL.hp <= 0) {
-    PL.hp = 0; PL.deadT = 2.6; SFX.die(); mouse.L = false;
+    PL.hp = 0; PL.deadT = 2.6; SFX.die(); mouse.L = false; onPlayerKO();
     banner('Knocked out!', 'Your suit beams you back to your rocket…', 2400);
   }
 }
 function respawnPlayer() {
   PL.pos.set(P.spawn.x + 2.2, P.spawn.y, P.spawn.z + 2.2); PL.vel.set(0, 0, 0); PL.hp = PL.maxHp; PL.lastHit = -99; PL.air = 20;
   const broke = [];
-  for (const k of ['tool', 'weapon', 'armor']) { const it = save.gear[k]; if (!it) continue; it.dur -= 20; if (it.dur <= 0) { broke.push(`${MINERALS[it.mineral].name} ${GEAR_NAMES[k]}`); save.gear[k] = null; } }
+  for (const k of ['tool', 'weapon', 'armor']) { const it = save.gear[k]; if (!it) continue; it.dur -= diff().dur; if (it.dur <= 0) { broke.push(`${MINERALS[it.mineral].name} ${GEAR_NAMES[k]}`); save.gear[k] = null; } }
   if (broke.length) toast(`Oh no! Your ${broke.join(' and ')} broke. Craft a new one at the workshop (C).`, 'bad');
   else if (save.gear.tool || save.gear.weapon || save.gear.armor) toast('Your gear lost some durability. Repair it in the workshop (C).', 'bad');
   if (P.boss && !P.boss.dead) { P.boss.hp = P.boss.maxHp; P.boss.awake = false; P.boss.enraged = false; P.boss.phase = 1; P.boss.dash = null; P.boss.slamT = 7; P.boss.dashT = 9; P.boss.sig = null; P.boss.sigT = 5; P.boss.g.visible = true; if (P.boss.g.userData.ghost) P.boss.g.userData.coreMat.opacity = 0.8; if (P.boss.wave) { P.scene.remove(P.boss.wave.ring); P.boss.wave = null; } $('bossBar').hidden = true; setMusicIntensity(1); }
-  writeSave(); updateGearLine();
+  afterRespawn(); writeSave(); updateGearLine();
 }
 
 /* ---------- village + boss ---------- */
@@ -203,7 +204,7 @@ function setupVillage() {
     fragmentShader: 'uniform float t; uniform vec3 c; uniform float a; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f = pow(1.0-abs(dot(vN,vV)),2.0); float hex = 0.5+0.5*sin(vP.x*3.0+t*2.0)*sin(vP.y*3.0-t)*sin(vP.z*3.0+t*1.3); gl_FragColor = vec4(c*(0.15+f*0.9+hex*0.12), (0.12+f*0.7)*a); }' });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10.6, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), dm); dome.position.set(vc.x, vc.y - 1.2, vc.z); P.scene.add(dome); P.dome = dome;
   // boss guards the village, between it and your rocket
-  const th = p.theme, g = buildBoss(th), hp = 520 + p.tier * 260;
+  const th = p.theme, g = buildBoss(th), hp = bossMaxHp(p); // 2.0: difficulty + boss mercy
   _v.set(P.spawn.x - vc.x, 0, P.spawn.z - vc.z).normalize();
   const gx = vc.x + _v.x * 15, gz = vc.z + _v.z * 15;
   g.position.set(gx, groundY(gx, gz) + (g.userData.hover || 4.5), gz); P.scene.add(g);
@@ -381,7 +382,7 @@ function defeatBoss() {
   SFX.win(); setMusicIntensity(1); $('bossBar').hidden = true;
   const at = b.g.position.clone();
   for (let k = 0; k < 4; k++) setTimeout(() => P && P.parts.burst(at.x + (Math.random() - 0.5) * 3, at.y + (Math.random() - 0.5) * 3, at.z + (Math.random() - 0.5) * 3, p.theme.boss.accent, 40, 9), k * 180);
-  P.scene.remove(b.g);
+  P.scene.remove(b.g); onBossBeaten(false);
   for (let k = 0; k < 5; k++) spawnDrop('orb', 0, at);
   spawnDrop('mineral', p.minerals[3], at); spawnDrop('mineral', p.minerals[3], at); spawnDrop('mineral', p.minerals[2], at);
   if (!save.saved.includes(p.id)) {
