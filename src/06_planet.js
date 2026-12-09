@@ -553,7 +553,7 @@ function enterPlanet(p, landNormal) {
   if (P) disposePlanet();
   const th = p.theme, scene = new THREE.Scene();
   P = { p, scene, meshes: {}, mats: null, world: null, mobs: [], drops: [], orbs: [], bolts: [], helpers: [], villagers: [], remote: new Map(), boss: null, landNormal: landNormal || new V3(0, 1, 0), t: 0, giftT: {}, spawnT: 5, dome: null };
-  genWorld(); P.mats = buildMaterials(); rebuildMeshes();
+  genWorld(); applyPlanetEdits(); P.mats = buildMaterials(); rebuildMeshes();
   // sky, light, fog
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMaterial(th.skyTop, th.skyBot)); scene.add(sky); P.sky = sky;
   scene.fog = ['ocean', 'tropic'].includes(th.key) ? new THREE.Fog(th.skyBot, 45, 170) : new THREE.Fog(th.skyBot, 32, 110);
@@ -601,6 +601,7 @@ function enterPlanet(p, landNormal) {
   toast(`Welcome to ${p.name}! Look for caves to find glowing ore. Hold left click to fire your mining laser, right click builds.`, 'gold');
 }
 function disposePlanet() {
+  flushEdits(true);
   crewEnd(); BUILD.on = false; buildHud(); $("npcTalk").hidden = true;
   $("underTint").hidden = true;
   if (!P) return;
@@ -855,7 +856,7 @@ function movePlayer(dt) {
 const eye = new V3(), look = new V3();
 function blockHardness(b) { if (b >= B.ORE) return 1.4 + MINERALS[P.p.minerals[b - B.ORE]].tier * 0.35; return BLOCK_INFO[b] ? BLOCK_INFO[b].hard : 1; }
 function breakBlock(hit) {
-  const b = hit.b; setB(hit.x, hit.y, hit.z, 0); rebuildMeshes(hit.x, hit.z); SFX.brk();
+  const b = hit.b; if (!canBreak(hit.x, hit.y, hit.z)) { PL.mining = null; return; } worldEdit(hit.x, hit.y, hit.z, 0); rebuildMeshes(hit.x, hit.z); SFX.brk();
   const color = b >= B.ORE ? MINERALS[P.p.minerals[b - B.ORE]].hex : blockSwatch(b);
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, color, 18);
   if (b >= B.ORE) {
@@ -870,7 +871,7 @@ function placeBlock(hit) {
   if (x < 0 || z < 0 || x >= W || z >= D || y < 1 || y >= H || getB(x, y, z)) return;
   setB(x, y, z, t);
   if (collides(PL.pos.x, PL.pos.y, PL.pos.z)) { setB(x, y, z, 0); return; }
-  save.blocks[t]--; rebuildMeshes(x, z); SFX.place(); renderHotbar(); queueSave();
+  worldEdit(x, y, z, t); save.blocks[t]--; rebuildMeshes(x, z); SFX.place(); renderHotbar(); queueSave();
 }
 let saveT = 0; function queueSave() { saveT = 1.5; }
 

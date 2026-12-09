@@ -10,17 +10,19 @@ function netBadge() {
   b.hidden = false; b.textContent = NET.peers.size ? `Lobby ${NET.code} · connected · ${NET.peers.size + 1} players` : `Lobby ${NET.code} · waiting for friends…`;
 }
 function myState() {
-  const s = { n: save.name || 'Pilot', g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0 };
+  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0 };
   if (mode === 'planet' && P) { Object.assign(s, { p: P.p.id, x: +PL.pos.x.toFixed(2), y: +PL.pos.y.toFixed(2), z: +PL.pos.z.toFixed(2), ry: +PL.yaw.toFixed(2), hp: Math.round(PL.hp), mv: +Math.hypot(PL.vel.x, PL.vel.z).toFixed(1) }); }
   else { const q = ship.g.quaternion, p = ship.g.position; Object.assign(s, { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)] }); }
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
   const c = chatOutgoing(); if (c.length) s.c = c;
+  if (NET.mode === 'room') { const e = editsOutgoing(); if (e.length) s.ed = e; }
   return s;
 }
 function cleanState(st) {
   if (!st || typeof st !== 'object') return null;
   const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
   const out = { n: cleanName(String(st.n || 'Pilot')) || 'Pilot', h: clamp(num(st.h) | 0, 0, HEROES.length - 1), m: st.m === 'p' ? 'p' : 's', pvp: st.pvp ? 1 : 0, g: (num(st.g) | 0) || CLASSIC_SEED, p: num(st.p) | 0, x: num(st.x), y: num(st.y), z: num(st.z), ry: num(st.ry), hp: num(st.hp), mv: clamp(num(st.mv), 0, 12) };
+  out.u = String(st.u || '').replace(/[^a-z0-9]/g, '').slice(0, 16);
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];
   out.c = Array.isArray(st.c) ? st.c.slice(0, 4).filter(c => c && typeof c === 'object').map(c => ({ s: num(c.s), m: String(c.m || '').slice(0, CHAT_MAX) })) : [];
@@ -31,7 +33,7 @@ function onPeerState(id, raw) {
   const known = NET.peers.has(id);
   NET.peers.set(id, { st, t: nowT });
   if (!known) { toast(`${st.n} joined the lobby!`, 'good'); netBadge(); if (st.g !== GALAXY_SEED) setTimeout(() => toast(`${st.n} is in galaxy seed ${st.g}, you are in ${GALAXY_SEED}. Use the same seed (New galaxy on the title screen) to explore planets together!`, 'gold'), 1500); }
-  chatIncoming(id, st);
+  chatIncoming(id, st); editsIncoming(id, st, raw);
   // PvP hits aimed at me (only counts when both players turned PvP on)
   const seen = NET.seen[id] || (NET.seen[id] = new Set());
   for (const h of st.hits) {
@@ -76,6 +78,7 @@ function hostWire(c) {
   c.on('open', () => { if (!NET.conns.includes(c)) NET.conns.push(c); });
   c.on('data', d => {
     if (!d || typeof d !== 'object') return;
+    if (d.ed) { onPeerEdits(d.ed, d.g); for (const o of NET.conns) if (o !== c && o.open) o.send({ id: c.peer, ed: d.ed, g: d.g }); return; } // builds: relay
     onPeerState(c.peer, d.st);
     for (const o of NET.conns) if (o !== c && o.open) o.send({ id: c.peer, st: d.st }); // relay
   });
@@ -106,8 +109,8 @@ function peerJoin(code) {
       const c = pr.connect('tgbeyond-' + code, { reliable: true, serialization: 'json' });
       watchIce(c, () => finish(false, 'blocked'));
       c.on('open', () => { if (done) { try { c.close(); } catch (e) { } return; } NET.peer = pr; NET.hostConn = c; NET.mode = 'peer'; NET.host = false; NET.code = code; NET.id = id; finish(true); });
-      c.on('data', d => { if (!d || typeof d !== 'object') return; if (d.gone) dropPeer(String(d.id)); else onPeerState(String(d.id || 'host'), d.st); });
-      c.on('close', () => { if (NET.hostConn !== c) return; toast('The host left. Lobby closed.', 'bad'); NET.peers.forEach((_, id) => dropPeer(id)); NET.mode = null; NET.hostConn = null; netBadge(); });
+      c.on('data', d => { if (!d || typeof d !== 'object') return; if (d.ed) onPeerEdits(d.ed, d.g); else if (d.gone) dropPeer(String(d.id)); else onPeerState(String(d.id || 'host'), d.st); });
+      c.on('close', () => { if (NET.hostConn !== c) return; toast('The host left. Lobby closed.', 'bad'); NET.peers.forEach((_, id) => dropPeer(id)); NET.mode = null; NET.hostConn = null; netBadge(); forgetPeerEdits(); });
       netStatus(`Connecting to lobby ${code}… (this can take up to 20 seconds)`);
     });
     pr.on('error', err => finish(false, err && err.type === 'peer-unavailable' ? 'nolobby' : (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) ? 'server' : 'blocked'));
@@ -148,6 +151,7 @@ async function netJoin() {
   else netStatus(`Found lobby ${code} but your networks would not connect. Try again, or try both on the same Wi-Fi.`, 'warn');
 }
 function netTick(dt) {
+  editSyncTick(dt);
   if (!NET.mode) return;
   NET.sendT -= dt;
   if (NET.sendT <= 0 && mode !== 'title' && mode !== 'loading') {

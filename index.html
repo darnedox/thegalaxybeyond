@@ -3605,7 +3605,7 @@ function enterPlanet(p, landNormal) {
   if (P) disposePlanet();
   const th = p.theme, scene = new THREE.Scene();
   P = { p, scene, meshes: {}, mats: null, world: null, mobs: [], drops: [], orbs: [], bolts: [], helpers: [], villagers: [], remote: new Map(), boss: null, landNormal: landNormal || new V3(0, 1, 0), t: 0, giftT: {}, spawnT: 5, dome: null };
-  genWorld(); P.mats = buildMaterials(); rebuildMeshes();
+  genWorld(); applyPlanetEdits(); P.mats = buildMaterials(); rebuildMeshes();
   // sky, light, fog
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMaterial(th.skyTop, th.skyBot)); scene.add(sky); P.sky = sky;
   scene.fog = ['ocean', 'tropic'].includes(th.key) ? new THREE.Fog(th.skyBot, 45, 170) : new THREE.Fog(th.skyBot, 32, 110);
@@ -3653,6 +3653,7 @@ function enterPlanet(p, landNormal) {
   toast(`Welcome to ${p.name}! Look for caves to find glowing ore. Hold left click to fire your mining laser, right click builds.`, 'gold');
 }
 function disposePlanet() {
+  flushEdits(true);
   crewEnd(); BUILD.on = false; buildHud(); $("npcTalk").hidden = true;
   $("underTint").hidden = true;
   if (!P) return;
@@ -3907,7 +3908,7 @@ function movePlayer(dt) {
 const eye = new V3(), look = new V3();
 function blockHardness(b) { if (b >= B.ORE) return 1.4 + MINERALS[P.p.minerals[b - B.ORE]].tier * 0.35; return BLOCK_INFO[b] ? BLOCK_INFO[b].hard : 1; }
 function breakBlock(hit) {
-  const b = hit.b; setB(hit.x, hit.y, hit.z, 0); rebuildMeshes(hit.x, hit.z); SFX.brk();
+  const b = hit.b; if (!canBreak(hit.x, hit.y, hit.z)) { PL.mining = null; return; } worldEdit(hit.x, hit.y, hit.z, 0); rebuildMeshes(hit.x, hit.z); SFX.brk();
   const color = b >= B.ORE ? MINERALS[P.p.minerals[b - B.ORE]].hex : blockSwatch(b);
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, color, 18);
   if (b >= B.ORE) {
@@ -3922,7 +3923,7 @@ function placeBlock(hit) {
   if (x < 0 || z < 0 || x >= W || z >= D || y < 1 || y >= H || getB(x, y, z)) return;
   setB(x, y, z, t);
   if (collides(PL.pos.x, PL.pos.y, PL.pos.z)) { setB(x, y, z, 0); return; }
-  save.blocks[t]--; rebuildMeshes(x, z); SFX.place(); renderHotbar(); queueSave();
+  worldEdit(x, y, z, t); save.blocks[t]--; rebuildMeshes(x, z); SFX.place(); renderHotbar(); queueSave();
 }
 let saveT = 0; function queueSave() { saveT = 1.5; }
 
@@ -4232,7 +4233,7 @@ function buildPlace() {
   const plan = BUILD.plan;
   if (!plan || !plan.cells.length) return;
   if (plan.why) { toast(plan.why, 'bad'); return; }
-  for (const [x, y, z] of plan.cells) setB(x, y, z, plan.t);
+  for (const [x, y, z] of plan.cells) worldEdit(x, y, z, plan.t);
   save.blocks[plan.t] -= plan.cells.length;
   BUILD.undo.push({ t: plan.t, cells: plan.cells }); if (BUILD.undo.length > 40) BUILD.undo.shift();
   buildRemesh(plan.cells); SFX.place(); renderHotbar(); buildHud(); queueSave();
@@ -4240,14 +4241,15 @@ function buildPlace() {
 }
 function buildRemove(hit) {
   if (!hit) return;
-  const mine = BUILD.undo.some(u => u.cells.some(c => c[0] === hit.x && c[1] === hit.y && c[2] === hit.z));
+  const mine = !blockOwner(hit.x, hit.y, hit.z) && BUILD.undo.some(u => u.cells.some(c => c[0] === hit.x && c[1] === hit.y && c[2] === hit.z));
+  if (!canBreak(hit.x, hit.y, hit.z)) return;
   if (!BUILT.has(hit.b) && !mine) { toast('Right click removes blocks you built. Use your mining laser for the ground (B to leave build mode).'); return; }
-  setB(hit.x, hit.y, hit.z, 0); addBlock(hit.b, 1); rebuildMeshes(hit.x, hit.z);
+  worldEdit(hit.x, hit.y, hit.z, 0); addBlock(hit.b, 1); rebuildMeshes(hit.x, hit.z);
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, blockSwatch(hit.b), 10); SFX.brk(); renderHotbar(); buildHud(); queueSave();
 }
 function buildUndo() {
   const u = BUILD.undo.pop(); if (!u) { toast('Nothing to undo.'); return; }
-  let n = 0; for (const [x, y, z] of u.cells) if (getB(x, y, z) === u.t) { setB(x, y, z, 0); n++; }
+  let n = 0; for (const [x, y, z] of u.cells) if (getB(x, y, z) === u.t && !blockOwner(x, y, z)) { worldEdit(x, y, z, 0); n++; }
   addBlock(u.t, n); buildRemesh(u.cells); SFX.brk(); renderHotbar(); buildHud(); queueSave();
   toast(`Undo: got back ${n} ${BLOCK_INFO[u.t].name}`);
 }
@@ -4268,6 +4270,179 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#buildPieces .piece'); if (!b) return;
   BUILD.piece = +b.dataset.i; buildHud();
 });
+/* ================= SAVED + SHARED BUILDS (2.1) =================
+   Every change to a planet's ground (mining holes, blocks, build pieces, crew builds) is an "edit":
+   cell index -> block type, plus who made it. Your own edits are saved on this computer for each
+   planet, so your builds are still there when you come back. In a lobby, everyone sends their own
+   edits to everyone (also the ones made before a friend joined), and new edits are sent as they happen.
+   Friends' edits are only kept while the lobby is open. Only the builder can break a build,
+   unless both players have PvP on. */
+const EDIT_KEY = 'galaxy-beyond-edits-';
+const EDITS = new Map();   // planet id -> Map(cell index -> [type, owner uid])
+const ESYNC = { out: new Map(), sendT: 0, sent: new Set(), loaded: false, full: [] };
+function myUid() {
+  if (!save.uid) { save.uid = Math.random().toString(36).slice(2, 10); queueSave(); }
+  return save.uid;
+}
+function planetEdits(pid) { let m = EDITS.get(pid); if (!m) EDITS.set(pid, m = new Map()); return m; }
+// "idx:type,idx:type" in base 36 keeps the save small
+function packEdits(list) { return list.map(([i, t]) => i.toString(36) + ':' + t.toString(36)).join(','); }
+function unpackEdits(s) {
+  const out = []; if (typeof s !== 'string' || !s) return out;
+  for (const part of s.split(',')) {
+    const k = part.indexOf(':'); if (k < 1) continue;
+    const i = parseInt(part.slice(0, k), 36), t = parseInt(part.slice(k + 1), 36);
+    if (i >= 0 && i < W * H * D && t >= 0 && t < 256) out.push([i, t]);
+  }
+  return out;
+}
+function loadEdits() {
+  if (ESYNC.loaded) return; ESYNC.loaded = true;
+  let all = null; try { all = JSON.parse(localStorage.getItem(EDIT_KEY + GALAXY_SEED)); } catch (e) { }
+  if (!all || typeof all !== 'object') return;
+  const me = myUid();
+  for (const pid in all) { const m = planetEdits(+pid); for (const [i, t] of unpackEdits(all[pid])) m.set(i, [t, me]); }
+}
+function writeEdits() {
+  const me = myUid(), all = {};
+  for (const [pid, m] of EDITS) { const mine = []; for (const [i, e] of m) if (e[1] === me) mine.push([i, e[0]]); if (mine.length) all[pid] = packEdits(mine); }
+  try { localStorage.setItem(EDIT_KEY + GALAXY_SEED, JSON.stringify(all)); }
+  catch (e) { if (!ESYNC.warned) { ESYNC.warned = true; toast('Your computer is out of save space, so some builds may not be saved.', 'bad'); } }
+}
+// save at most every 1.5 seconds (and right away when the page closes)
+function flushEdits(now) {
+  if (!ESYNC.dirty) return;
+  const t = performance.now(); if (!ESYNC.dirtyT) ESYNC.dirtyT = t;
+  if (now || t - ESYNC.dirtyT > 1500) { ESYNC.dirty = false; ESYNC.dirtyT = 0; writeEdits(); }
+}
+window.addEventListener('pagehide', () => flushEdits(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushEdits(true); });
+// enterPlanet calls this right after the ground is made
+function applyPlanetEdits() {
+  loadEdits();
+  if (!P.base) P.base = P.world.slice(); // the planet's own ground, before anyone changed it
+  const m = EDITS.get(P.p.id); if (!m) return;
+  for (const [i, e] of m) P.world[i] = e[0];
+}
+// THE way to change the ground: sets the block, remembers who did it, and tells the lobby
+function worldEdit(x, y, z, t) {
+  if (x < 0 || z < 0 || x >= W || z >= D || y < 0 || y >= H) return;
+  const i = idx(x, y, z); P.world[i] = t;
+  planetEdits(P.p.id).set(i, [t, myUid()]);
+  if (NET.mode) { let o = ESYNC.out.get(P.p.id); if (!o) ESYNC.out.set(P.p.id, o = new Map()); o.set(i, t); }
+  ESYNC.dirty = true;
+}
+// who owns this block? (null = the planet's own ground, or you)
+function blockOwner(x, y, z) {
+  if (!P) return null;
+  const m = EDITS.get(P.p.id); if (!m) return null;
+  const e = m.get(idx(x, y, z)); if (!e || !e[0] || e[1] === myUid()) return null;
+  let name = 'a friend', pvp = false;
+  for (const [, pe] of NET.peers) if (pe.st.u === e[1]) { name = pe.st.n; pvp = !!pe.st.pvp; }
+  return { uid: e[1], name, pvp };
+}
+// can I break this block? shows a message when not
+function canBreak(x, y, z) {
+  const o = blockOwner(x, y, z); if (!o) return true;
+  if (NET.pvp && o.pvp) return true;
+  if (nowT - (ESYNC.toastT || -9) > 2.5) { ESYNC.toastT = nowT; toast(`That's ${o.name}'s build. Only they can break it (or turn PvP on together with P).`, 'bad'); }
+  return false;
+}
+
+/* ---- lobby messages ---- */
+// edits from other players: [{p: planet, e: "packed", o: owner uid}]
+function onPeerEdits(list, fromSeed) {
+  if (!Array.isArray(list) || (fromSeed | 0) !== GALAXY_SEED) return;
+  loadEdits();
+  const me = myUid(), touched = [];
+  for (const it of list.slice(0, 200)) {
+    if (!it || typeof it !== 'object') continue;
+    const pid = it.p | 0, owner = String(it.o || '').slice(0, 16);
+    if (!owner || owner === me) continue;
+    const m = planetEdits(pid), here = P && mode === 'planet' && P.p.id === pid;
+    for (const [i, t] of unpackEdits(it.e)) {
+      m.set(i, [t, owner]);
+      if (here && P.world[i] !== t) { P.world[i] = t; touched.push(i); }
+    }
+  }
+  if (touched.length) remeshCells(touched);
+}
+function remeshCells(list) {
+  const done = new Set();
+  for (const i of list) {
+    const x = i % W, z = Math.floor(i / W) % D, k = (x >> 2) + ',' + (z >> 2); // idx = x + z*W + y*W*D
+    if (done.has(k)) continue; done.add(k); rebuildMeshes(x, z);
+  }
+  // a friend built where I'm standing: pop up on top
+  let n = 0; while (collides(PL.pos.x, PL.pos.y, PL.pos.z) && n++ < 20) PL.pos.y += 1;
+}
+// all my own edits, cut into pieces small enough for one network message
+function myEditPacks() {
+  loadEdits();
+  const me = myUid(), out = [];
+  for (const [pid, m] of EDITS) {
+    let chunk = [];
+    for (const [i, e] of m) { if (e[1] !== me) continue; chunk.push([i, e[0]]); if (chunk.length >= 3000) { out.push({ p: pid, e: packEdits(chunk), o: me }); chunk = []; } }
+    if (chunk.length) out.push({ p: pid, e: packEdits(chunk), o: me });
+  }
+  return out;
+}
+function sendEdits(list) {
+  if (!list.length) return;
+  for (let k = 0; k < list.length; k += 4) {
+    const msg = { ed: list.slice(k, k + 4), g: GALAXY_SEED };
+    if (NET.mode === 'peer') {
+      if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(msg);
+      for (const c of NET.conns) if (c.open) c.send(Object.assign({ id: NET.id }, msg));
+    }
+  }
+}
+// called from netTick
+function editSyncTick(dt) {
+  flushEdits(false);
+  if (!NET.mode) { ESYNC.out.clear(); return; }
+  // someone new: send them everything I built (PeerJS goes through the host, so everyone gets it)
+  const canSend = id => NET.mode !== 'peer' || (NET.host ? NET.conns.some(c => c.peer === id && c.open) : NET.hostConn && NET.hostConn.open);
+  for (const [id] of NET.peers) if (!ESYNC.sent.has(id) && canSend(id)) { ESYNC.sent.add(id); ESYNC.full = myEditPacks(); }
+  if (ESYNC.full.length && NET.mode === 'peer') { sendEdits(ESYNC.full.splice(0, 8)); }
+  ESYNC.sendT -= dt;
+  if (ESYNC.sendT <= 0 && ESYNC.out.size) {
+    ESYNC.sendT = 0.15;
+    const me = myUid(), list = [];
+    for (const [pid, o] of ESYNC.out) list.push({ p: pid, e: packEdits([...o]), o: me });
+    ESYNC.out.clear();
+    if (NET.mode === 'peer') sendEdits(list);
+    else ESYNC.recent.push({ t: nowT, s: ++ESYNC.seq, l: list });
+  }
+}
+// claude.ai room: no direct messages, so recent edits ride in the shared state for a few seconds
+ESYNC.recent = []; ESYNC.seq = 0; ESYNC.seen = {};
+function editsOutgoing() {
+  ESYNC.recent = ESYNC.recent.filter(r => nowT - r.t < 4);
+  return ESYNC.recent.map(r => ({ s: r.s, l: r.l }));
+}
+function editsIncoming(id, st, raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.ed)) return;
+  const seen = ESYNC.seen[id] || (ESYNC.seen[id] = new Set());
+  for (const r of raw.ed.slice(0, 8)) {
+    if (!r || seen.has(r.s)) continue; seen.add(r.s);
+    onPeerEdits(r.l, st.g);
+  }
+  if (seen.size > 300) ESYNC.seen[id] = new Set([...seen].slice(-100));
+}
+// lobby closed: forget friends' builds (you keep your own)
+function forgetPeerEdits() {
+  const me = myUid(), touched = [];
+  for (const [pid, m] of EDITS) for (const [i, e] of m) if (e[1] !== me) {
+    m.delete(i);
+    if (P && mode === 'planet' && P.p.id === pid) touched.push(i);
+  }
+  ESYNC.sent.clear(); ESYNC.full = [];
+  if (touched.length && P && P.base) { // put the planet's own ground back
+    for (const i of touched) P.world[i] = P.base[i];
+    applyPlanetEdits(); remeshCells(touched);
+  }
+}
 /* ================= COMBAT, MONSTERS, BOSS, VILLAGE, HELPERS ================= */
 let nowT = 0;
 const _v = new V3(), _w = new V3();
@@ -5016,7 +5191,7 @@ function updateCrew(dt) {
     j.t -= 1; const c = j.cells[j.i++]; const [x, y, z, t] = c;
     if (getB(x, y, z)) continue; // something is already there
     if (Math.abs(x + 0.5 - PL.pos.x) < 0.9 && Math.abs(z + 0.5 - PL.pos.z) < 0.9 && y >= Math.floor(PL.pos.y) - 0.1 && y <= PL.pos.y + 1.8) { j.stuck.push(c); continue; }
-    setB(x, y, z, t); touched.push(c); placed++;
+    worldEdit(x, y, z, t); touched.push(c); placed++;
     const b = builders[(j.i) % builders.length];
     if (placed <= 2) { zapLine(b.g.position, new V3(x + 0.5, y, z + 0.5)); P.parts.burst(x + 0.5, y + 0.5, z + 0.5, blockSwatch(t), 6, 2); }
   }
@@ -5934,17 +6109,19 @@ function netBadge() {
   b.hidden = false; b.textContent = NET.peers.size ? `Lobby ${NET.code} · connected · ${NET.peers.size + 1} players` : `Lobby ${NET.code} · waiting for friends…`;
 }
 function myState() {
-  const s = { n: save.name || 'Pilot', g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0 };
+  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0 };
   if (mode === 'planet' && P) { Object.assign(s, { p: P.p.id, x: +PL.pos.x.toFixed(2), y: +PL.pos.y.toFixed(2), z: +PL.pos.z.toFixed(2), ry: +PL.yaw.toFixed(2), hp: Math.round(PL.hp), mv: +Math.hypot(PL.vel.x, PL.vel.z).toFixed(1) }); }
   else { const q = ship.g.quaternion, p = ship.g.position; Object.assign(s, { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)] }); }
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
   const c = chatOutgoing(); if (c.length) s.c = c;
+  if (NET.mode === 'room') { const e = editsOutgoing(); if (e.length) s.ed = e; }
   return s;
 }
 function cleanState(st) {
   if (!st || typeof st !== 'object') return null;
   const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
   const out = { n: cleanName(String(st.n || 'Pilot')) || 'Pilot', h: clamp(num(st.h) | 0, 0, HEROES.length - 1), m: st.m === 'p' ? 'p' : 's', pvp: st.pvp ? 1 : 0, g: (num(st.g) | 0) || CLASSIC_SEED, p: num(st.p) | 0, x: num(st.x), y: num(st.y), z: num(st.z), ry: num(st.ry), hp: num(st.hp), mv: clamp(num(st.mv), 0, 12) };
+  out.u = String(st.u || '').replace(/[^a-z0-9]/g, '').slice(0, 16);
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];
   out.c = Array.isArray(st.c) ? st.c.slice(0, 4).filter(c => c && typeof c === 'object').map(c => ({ s: num(c.s), m: String(c.m || '').slice(0, CHAT_MAX) })) : [];
@@ -5955,7 +6132,7 @@ function onPeerState(id, raw) {
   const known = NET.peers.has(id);
   NET.peers.set(id, { st, t: nowT });
   if (!known) { toast(`${st.n} joined the lobby!`, 'good'); netBadge(); if (st.g !== GALAXY_SEED) setTimeout(() => toast(`${st.n} is in galaxy seed ${st.g}, you are in ${GALAXY_SEED}. Use the same seed (New galaxy on the title screen) to explore planets together!`, 'gold'), 1500); }
-  chatIncoming(id, st);
+  chatIncoming(id, st); editsIncoming(id, st, raw);
   // PvP hits aimed at me (only counts when both players turned PvP on)
   const seen = NET.seen[id] || (NET.seen[id] = new Set());
   for (const h of st.hits) {
@@ -6000,6 +6177,7 @@ function hostWire(c) {
   c.on('open', () => { if (!NET.conns.includes(c)) NET.conns.push(c); });
   c.on('data', d => {
     if (!d || typeof d !== 'object') return;
+    if (d.ed) { onPeerEdits(d.ed, d.g); for (const o of NET.conns) if (o !== c && o.open) o.send({ id: c.peer, ed: d.ed, g: d.g }); return; } // builds: relay
     onPeerState(c.peer, d.st);
     for (const o of NET.conns) if (o !== c && o.open) o.send({ id: c.peer, st: d.st }); // relay
   });
@@ -6030,8 +6208,8 @@ function peerJoin(code) {
       const c = pr.connect('tgbeyond-' + code, { reliable: true, serialization: 'json' });
       watchIce(c, () => finish(false, 'blocked'));
       c.on('open', () => { if (done) { try { c.close(); } catch (e) { } return; } NET.peer = pr; NET.hostConn = c; NET.mode = 'peer'; NET.host = false; NET.code = code; NET.id = id; finish(true); });
-      c.on('data', d => { if (!d || typeof d !== 'object') return; if (d.gone) dropPeer(String(d.id)); else onPeerState(String(d.id || 'host'), d.st); });
-      c.on('close', () => { if (NET.hostConn !== c) return; toast('The host left. Lobby closed.', 'bad'); NET.peers.forEach((_, id) => dropPeer(id)); NET.mode = null; NET.hostConn = null; netBadge(); });
+      c.on('data', d => { if (!d || typeof d !== 'object') return; if (d.ed) onPeerEdits(d.ed, d.g); else if (d.gone) dropPeer(String(d.id)); else onPeerState(String(d.id || 'host'), d.st); });
+      c.on('close', () => { if (NET.hostConn !== c) return; toast('The host left. Lobby closed.', 'bad'); NET.peers.forEach((_, id) => dropPeer(id)); NET.mode = null; NET.hostConn = null; netBadge(); forgetPeerEdits(); });
       netStatus(`Connecting to lobby ${code}… (this can take up to 20 seconds)`);
     });
     pr.on('error', err => finish(false, err && err.type === 'peer-unavailable' ? 'nolobby' : (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error')) ? 'server' : 'blocked'));
@@ -6072,6 +6250,7 @@ async function netJoin() {
   else netStatus(`Found lobby ${code} but your networks would not connect. Try again, or try both on the same Wi-Fi.`, 'warn');
 }
 function netTick(dt) {
+  editSyncTick(dt);
   if (!NET.mode) return;
   NET.sendT -= dt;
   if (NET.sendT <= 0 && mode !== 'title' && mode !== 'loading') {

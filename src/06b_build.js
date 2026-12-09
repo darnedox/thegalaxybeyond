@@ -75,7 +75,7 @@ function buildPlace() {
   const plan = BUILD.plan;
   if (!plan || !plan.cells.length) return;
   if (plan.why) { toast(plan.why, 'bad'); return; }
-  for (const [x, y, z] of plan.cells) setB(x, y, z, plan.t);
+  for (const [x, y, z] of plan.cells) worldEdit(x, y, z, plan.t);
   save.blocks[plan.t] -= plan.cells.length;
   BUILD.undo.push({ t: plan.t, cells: plan.cells }); if (BUILD.undo.length > 40) BUILD.undo.shift();
   buildRemesh(plan.cells); SFX.place(); renderHotbar(); buildHud(); queueSave();
@@ -83,14 +83,15 @@ function buildPlace() {
 }
 function buildRemove(hit) {
   if (!hit) return;
-  const mine = BUILD.undo.some(u => u.cells.some(c => c[0] === hit.x && c[1] === hit.y && c[2] === hit.z));
+  const mine = !blockOwner(hit.x, hit.y, hit.z) && BUILD.undo.some(u => u.cells.some(c => c[0] === hit.x && c[1] === hit.y && c[2] === hit.z));
+  if (!canBreak(hit.x, hit.y, hit.z)) return;
   if (!BUILT.has(hit.b) && !mine) { toast('Right click removes blocks you built. Use your mining laser for the ground (B to leave build mode).'); return; }
-  setB(hit.x, hit.y, hit.z, 0); addBlock(hit.b, 1); rebuildMeshes(hit.x, hit.z);
+  worldEdit(hit.x, hit.y, hit.z, 0); addBlock(hit.b, 1); rebuildMeshes(hit.x, hit.z);
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, blockSwatch(hit.b), 10); SFX.brk(); renderHotbar(); buildHud(); queueSave();
 }
 function buildUndo() {
   const u = BUILD.undo.pop(); if (!u) { toast('Nothing to undo.'); return; }
-  let n = 0; for (const [x, y, z] of u.cells) if (getB(x, y, z) === u.t) { setB(x, y, z, 0); n++; }
+  let n = 0; for (const [x, y, z] of u.cells) if (getB(x, y, z) === u.t && !blockOwner(x, y, z)) { worldEdit(x, y, z, 0); n++; }
   addBlock(u.t, n); buildRemesh(u.cells); SFX.brk(); renderHotbar(); buildHud(); queueSave();
   toast(`Undo: got back ${n} ${BLOCK_INFO[u.t].name}`);
 }

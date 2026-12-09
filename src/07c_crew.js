@@ -119,7 +119,7 @@ function updateCrew(dt) {
     j.t -= 1; const c = j.cells[j.i++]; const [x, y, z, t] = c;
     if (getB(x, y, z)) continue; // something is already there
     if (Math.abs(x + 0.5 - PL.pos.x) < 0.9 && Math.abs(z + 0.5 - PL.pos.z) < 0.9 && y >= Math.floor(PL.pos.y) - 0.1 && y <= PL.pos.y + 1.8) { j.stuck.push(c); continue; }
-    setB(x, y, z, t); touched.push(c); placed++;
+    worldEdit(x, y, z, t); touched.push(c); placed++;
     const b = builders[(j.i) % builders.length];
     if (placed <= 2) { zapLine(b.g.position, new V3(x + 0.5, y, z + 0.5)); P.parts.burst(x + 0.5, y + 0.5, z + 0.5, blockSwatch(t), 6, 2); }
   }
