@@ -95,7 +95,7 @@ function spawnPets() {
   (P.pets || []).forEach(p => P.scene.remove(p.g)); P.pets = [];
   (save.wolves || []).slice(0, MAX_PETS).forEach((w, i) => {
     const a = buildAnimal('wolf', mulberry32(hashStr(w.name) + i), w.collar), tag = textSprite(w.name, w.collar, 0.4); tag.position.y = 1.5; a.g.add(tag);
-    a.g.position.set(PL.pos.x - 1.5 + i * 0.7, PL.pos.y, PL.pos.z - 2); a.head0 = a.head.position.clone(); a.t = Math.random() * 10; a.biteT = 0; a.w = w; a.i = i;
+    a.i = i; petCatchUp(a); a.head0 = a.head.position.clone(); a.t = Math.random() * 10; a.biteT = 0; a.w = w; a.i = i;
     P.scene.add(a.g); P.pets.push(a);
   });
 }
@@ -148,6 +148,44 @@ function heartPop(at) {
   const s = textSprite('❤', '#ff5a8a', 0.5); s.position.set(at.x + (Math.random() - 0.5) * 0.8, at.y + 1.2, at.z + (Math.random() - 0.5) * 0.8);
   P.scene.add(s); (P.hearts = P.hearts || []).push({ s, t: 0 });
 }
+// 2.0.1: the first floor at or below y (a block with room above it), or null if there is none close by
+function floorUnder(x, y, z) {
+  const fx = Math.floor(x), fz = Math.floor(z);
+  if (fx < 0 || fz < 0 || fx >= W || fz >= D) return null;
+  const top = Math.min(H - 2, Math.floor(y + 0.6));
+  for (let yy = top; yy >= Math.max(0, Math.floor(y) - 40); yy--) if (getB(fx, yy, fz) && !getB(fx, yy + 1, fz)) return yy + 1;
+  return Math.floor(y) - 40 <= 0 && !getB(fx, 0, fz) ? 0 : null; // the bottom of the world is solid too
+}
+// 2.0.1: can a pet stand here? (a floor no more than one step up, and nothing in its body)
+function petSpot(x, y, z) {
+  const f = floorUnder(x, y, z); if (f === null || f - y > 1.1) return null;
+  const fx = Math.floor(x), fz = Math.floor(z); if (getB(fx, Math.floor(Math.max(f, y) + 0.5), fz)) return null;
+  return f;
+}
+function petStep(a, dt, spd) {
+  const p = a.g.position, sx = Math.sin(a.dir) * spd * dt, sz = Math.cos(a.dir) * spd * dt;
+  if (P.vc && P.boss && !P.boss.dead && Math.hypot(p.x + sx - P.vc.x, p.z + sz - P.vc.z) < 11 && Math.hypot(p.x - P.vc.x, p.z - P.vc.z) >= 11) return false;
+  for (const [dx, dz] of [[sx, sz], [sx, 0], [0, sz]]) { // straight, or slide along a wall
+    if (!dx && !dz) continue;
+    const f = petSpot(p.x + dx, p.y, p.z + dz);
+    if (f !== null && (f > p.y - 3 || PL.pos.y < p.y - 2)) { p.x += dx; p.z += dz; return true; } // no jumping off cliffs unless you're down there
+  }
+  return false;
+}
+// 2.0.1: a pet that isn't getting any closer (walking into a wall, sliding along a cliff) counts as stuck
+function petProgress(a, d, spd, dt) {
+  if (a.prevD !== undefined && d > a.prevD - spd * dt * 0.3) a.stuck = (a.stuck || 0) + dt; else a.stuck = Math.max(0, (a.stuck || 0) - dt);
+  a.prevD = d;
+}
+// 2.0.1: put a pet back on the ground right next to you
+function petCatchUp(a) {
+  const p = a.g.position; a.stuck = 0; a.away = 0; a.vy = 0; a.prevD = undefined;
+  for (let k = 0; k < 8; k++) {
+    const ang = PL.yaw + Math.PI + (a.i * 0.9) + k * 0.8, x = PL.pos.x + Math.sin(ang) * 1.4, z = PL.pos.z + Math.cos(ang) * 1.4, f = petSpot(x, PL.pos.y + 0.2, z);
+    if (f !== null && Math.abs(f - PL.pos.y) < 1.5) { p.set(x, f, z); return; }
+  }
+  p.set(PL.pos.x, PL.pos.y, PL.pos.z);
+}
 function stepAnimal(a, dt, spd) {
   const p = a.g.position, nx = p.x + Math.sin(a.dir) * spd * dt, nz = p.z + Math.cos(a.dir) * spd * dt, ny = animalGround(nx, nz);
   if (ny === null || ny - groundY(p.x, p.z) > 1.2) { a.dir += Math.PI * (0.5 + Math.random()); return false; }
@@ -156,7 +194,12 @@ function stepAnimal(a, dt, spd) {
 }
 function poseAnimal(a, dt, moving, fast) {
   const p = a.g.position; a.t += dt;
-  p.y += (groundY(p.x, p.z) - p.y) * Math.min(1, dt * 12);
+  // 2.0.1: stand on the floor right under you (not the top of the column, which put pets on roofs,
+  // treetops and the ground above caves), and fall with gravity instead of hanging in the air
+  let f = floorUnder(p.x, p.y, p.z); if (f === null) f = a.w ? p.y : groundY(p.x, p.z);
+  if (a.w && P.liq && f < P.liq.y - 0.45 && p.y > P.liq.y - 2.5) f = P.liq.y - 0.45; // pets paddle on top of water
+  if (f >= p.y - 0.02) { p.y += (f - p.y) * Math.min(1, dt * 25); a.vy = 0; }
+  else { a.vy = Math.max(-30, (a.vy || 0) - 28 * dt); p.y = Math.max(f, p.y + a.vy * dt); if (p.y <= f) a.vy = 0; }
   let dh = a.dir - a.g.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.g.rotation.y += dh * Math.min(1, dt * 7);
   const sp = fast ? 16 : 9; a.legs.forEach((l, k) => l.rotation.x = moving ? Math.sin(a.t * sp + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.6 : 0);
   if (!moving && a.kind !== 'wolf' && a.head0) a.head.position.y = a.head0.y - 0.12 - Math.max(0, Math.sin(a.t * 0.8)) * 0.18; // grazing
@@ -194,7 +237,8 @@ function updateAnimals(dt, time) {
 function updatePets(dt) {
   for (const a of P.pets) {
     const p = a.g.position, dP = Math.hypot(p.x - PL.pos.x, p.z - PL.pos.z);
-    if (dP > 32 || PL.deadT > 0) { p.set(PL.pos.x - 1 + a.i * 0.5, PL.pos.y, PL.pos.z - 1.5); continue; } // got lost: catch up
+    a.away = Math.abs(p.y - PL.pos.y) > 2.6 ? (a.away || 0) + dt : 0; // you went down a cave or up a tower
+    if (dP > 32 || Math.abs(p.y - PL.pos.y) > 10 || (a.away > 1.5 && PL.onGround) || (a.stuck > 1.5 && (dP > 4 || Math.abs(p.y - PL.pos.y) > 2.5)) || PL.deadT > 0) { petCatchUp(a); poseAnimal(a, dt, false, false); continue; } // got lost or stuck: catch up
     a.biteT -= dt;
     // find something to fight near you: monsters first, then an awake boss
     let foe = null, fd = 14;
@@ -204,12 +248,12 @@ function updatePets(dt) {
     if (foe) {
       const fp = foe.o.g.position, d = Math.hypot(fp.x - p.x, fp.z - p.z), reach = foe.kind === 'boss' ? 3.4 : 1.3;
       a.dir = Math.atan2(fp.x - p.x, fp.z - p.z);
-      if (d > reach) { moving = stepAnimal(a, dt, 5.5); fast = true; if (!moving) { p.x += Math.sin(a.dir) * 5.5 * dt; p.z += Math.cos(a.dir) * 5.5 * dt; moving = true; } }
+      if (d > reach) { moving = petStep(a, dt, 5.5); fast = true; petProgress(a, d, 5.5, dt); }
       else if (a.biteT <= 0) { a.biteT = 0.7; const dmg = 6 + 2 * gearStats().weaponTier; damageEnemy(foe, foe.kind === 'boss' ? dmg * 0.6 : dmg, _v.set(fp.x - p.x, 0, fp.z - p.z)); a.head.position.z = a.head0.z + 0.15; P.parts.burst(fp.x, p.y + 0.8, fp.z, '#ffffff', 5, 3); }
     } else if (dP > 3.5) {
       a.dir = Math.atan2(PL.pos.x - p.x, PL.pos.z - p.z); const spd = dP > 8 ? 6 : 3.2; fast = dP > 8;
-      moving = stepAnimal(a, dt, spd); if (!moving) { p.x += Math.sin(a.dir) * spd * dt; p.z += Math.cos(a.dir) * spd * dt; moving = true; }
-    }
+      moving = petStep(a, dt, spd); petProgress(a, dP, spd, dt);
+    } else { a.stuck = 0; a.prevD = undefined; }
     if (a.head.position.z > a.head0.z) a.head.position.z = Math.max(a.head0.z, a.head.position.z - dt);
     a.wag = moving ? 0 : 0.3;
     poseAnimal(a, dt, moving, fast);

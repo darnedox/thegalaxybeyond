@@ -60,7 +60,7 @@ const ORE_HEX = {};
 function oreHex(id) { if (ORE_HEX[id]) return ORE_HEX[id]; const c = new THREE.Color(MINERALS[id].hex), h = {}; c.getHSL(h); c.setHSL(h.h, h.s, Math.max(h.l, 0.5)); return ORE_HEX[id] = '#' + c.getHexString(); }
 const HOTBAR = [B.TOP, B.SOIL, B.ROCK, B.WOOD, B.CAP, B.PLANKS, B.BRICKS, B.GLASS, B.GLOW];
 const LIQUID = { ocean: { y: 9.5, color: '#2a8cff', dmg: 0, name: 'water' }, jungle: { y: 8.5, color: '#3aa0d8', dmg: 0, name: 'water' }, lava: { y: 8.5, color: '#ff5a10', dmg: 16, name: 'lava' }, toxic: { y: 8.5, color: '#8aff2a', dmg: 6, name: 'toxic goo' }, earth: { y: 9.5, color: '#2a8cff', dmg: 0, name: 'water' }, swamp: { y: 10.5, color: '#4a7a3a', dmg: 0, name: 'swamp water' }, tropic: { y: 9.5, color: '#2ad8e0', dmg: 0, name: 'lagoon water' }, honey: { y: 8.5, color: '#ffb000', dmg: 0, name: 'honey' }, dino: { y: 8.5, color: '#3a9ad0', dmg: 0, name: 'water' } };
-const fpsCam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 1200);
+const fpsCam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.02, 1200); // 2.0.1: closer near plane, less wall see-through
 fpsCam.rotation.order = 'YXZ';
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 let P = null; // the current planet runtime
@@ -771,6 +771,27 @@ function raycastVoxel(o, d, maxD) {
   return null;
 }
 
+// 2.0.1 camera safety: push a camera point until it is at least CAM_GAP away from every solid block
+const CAM_GAP = 0.46, camT = new V3(), _camUp = new V3(0, 0.11, 0), _camP = new V3();
+function camClear(c, anchor) {
+  for (let it = 0; it < 4; it++) {
+    let moved = false; const bx = Math.floor(c.x), by = Math.floor(c.y), bz = Math.floor(c.z);
+    for (let y = by - 1; y <= by + 1; y++) for (let z = bz - 1; z <= bz + 1; z++) for (let x = bx - 1; x <= bx + 1; x++) {
+      if (!solidAt(x, y, z)) continue;
+      _camP.set(clamp(c.x, x, x + 1), clamp(c.y, y, y + 1), clamp(c.z, z, z + 1)).sub(c).negate(); // from block to camera
+      const d = _camP.length(); if (d >= CAM_GAP) continue;
+      if (d < 1e-4) { _camP.subVectors(anchor, c); if (_camP.lengthSq() < 1e-8) _camP.set(0, -1, 0); _camP.normalize(); c.addScaledVector(_camP, 0.1); }
+      else c.addScaledVector(_camP, (CAM_GAP - d) / d * 0.6);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  // never let the nudge carry the camera too far from the player's head or into a block
+  _camP.subVectors(c, anchor); if (!PL.third && _camP.length() > 0.6) c.copy(anchor).addScaledVector(_camP.normalize(), 0.6);
+  if (solidAt(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z))) c.copy(anchor);
+  return c;
+}
+
 /* ---------- player movement ---------- */
 function collides(px, py, pz) {
   const r = 0.3, h = 1.75;
@@ -865,13 +886,19 @@ function updatePlanet(dt, time) {
   eye.set(PL.pos.x, PL.pos.y + 1.62, PL.pos.z);
   look.set(-Math.sin(PL.yaw) * Math.cos(PL.pitch), Math.sin(PL.pitch), -Math.cos(PL.yaw) * Math.cos(PL.pitch));
   fpsCam.rotation.set(PL.pitch, PL.yaw, 0);
+  // 2.0.1: the smooth ground pokes up to ~0.36 out of its dig blocks, so the camera keeps a safe gap
+  // from every block (camClear) and never ends up inside a wall where you could see through it
+  let camBack = 0;
   if (PL.third) {
-    const back = tmpA.copy(look).multiplyScalar(-1), hit = raycastVoxel(eye, back, 4.5), dist = hit ? Math.max(0.6, hit.t - 0.3) : 4.5;
-    fpsCam.position.copy(eye).addScaledVector(back, dist).y += 0.5;
-  } else fpsCam.position.copy(eye);
+    const back = tmpA.copy(look).multiplyScalar(-1).add(_camUp).normalize(), want = 4.55, hit = raycastVoxel(eye, back, want);
+    camBack = hit ? Math.max(0, hit.t - CAM_GAP) : want;
+    camT.copy(eye).addScaledVector(back, camBack);
+  } else camT.copy(eye);
+  camClear(camT, eye);
+  fpsCam.position.copy(camT);
   const camUnder = P.liq && fpsCam.position.y < P.liq.y;
   if (camUnder !== P.camUnder) { P.camUnder = camUnder; if (camUnder) { const fg = P.scene.fog; P.fogSave = P.fogSave || [fg.color.clone(), fg.near, fg.far]; fg.color.set(shade(P.liq.color, 0.55)); fg.near = 1; fg.far = P.liq.dmg ? 8 : 22; const ut = $('underTint'); ut.style.background = P.liq.color; ut.hidden = false; } else if (P.fogSave) { const fg = P.scene.fog; fg.color.copy(P.fogSave[0]); fg.near = P.fogSave[1]; fg.far = P.fogSave[2]; $('underTint').hidden = true; } }
-  PL.model.visible = PL.third; PL.model.position.copy(PL.pos); PL.model.rotation.y = PL.yaw + Math.PI;
+  PL.model.visible = PL.third && camBack > 0.9; PL.model.position.copy(PL.pos); PL.model.rotation.y = PL.yaw + Math.PI;
   PL.model.userData.swim = PL.swimming; animateHero(PL.model, Math.hypot(PL.vel.x, PL.vel.z), dt);
   // targeting
   const hit = raycastVoxel(eye, look, 6);
