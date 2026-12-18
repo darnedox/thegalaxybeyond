@@ -557,10 +557,11 @@ function enterPlanet(p, landNormal) {
   // sky, light, fog
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMaterial(th.skyTop, th.skyBot)); scene.add(sky); P.sky = sky;
   scene.fog = ['ocean', 'tropic'].includes(th.key) ? new THREE.Fog(th.skyBot, 45, 170) : new THREE.Fog(th.skyBot, 32, 110);
+  if (LITE.on) { scene.fog.near *= 0.6; scene.fog.far = 72; } // 2.1.2 lag reducer: see less far, draw less
   scene.add(new THREE.HemisphereLight(th.skyTop, th.soil, 0.62));
   scene.add(new THREE.AmbientLight(th.skyBot, 0.14));
   const sun = new THREE.DirectionalLight(0xffeccc, 1.25); sun.position.set(W / 2 + 40, 80, D / 2 + 25); sun.target.position.set(W / 2, 0, D / 2);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  sun.castShadow = !LITE.on; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target); P.sun = sun;
   const sunS = glowSprite('#fff3c0', 90, 0.9); sunS.position.set(W / 2 + 300, 260, D / 2 + 190); sunS.material.fog = false; scene.add(sunS);
   const moonCol = PLANETS[(p.id + 3) % PLANETS.length].theme.ramp[2];
@@ -570,7 +571,7 @@ function enterPlanet(p, landNormal) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xffffff, fog: false })));
   }
   P.clouds = [];
-  for (let i = 0; i < 14; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
+  for (let i = 0, nc = LITE.on ? 4 : 14; i < nc; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
   if (P.liq && !P.liq.dmg) { const lm = makeWater(P.liq, th); scene.add(lm); P.liqMesh = lm; }
   else if (P.liq) { const lm = new THREE.Mesh(new THREE.PlaneGeometry(W + 120, D + 120), new THREE.MeshLambertMaterial({ color: P.liq.color, transparent: true, opacity: P.liq.dmg ? 0.92 : 0.7, emissive: P.liq.dmg ? new THREE.Color(P.liq.color) : new THREE.Color('#000'), emissiveIntensity: P.liq.dmg ? 0.8 : 0, side: THREE.DoubleSide })); lm.rotation.x = -Math.PI / 2; lm.position.set(W / 2, P.liq.y, D / 2); scene.add(lm); P.liqMesh = lm; }
   spawnFish(); spawnCritters();
@@ -936,7 +937,7 @@ function updatePlanet(dt, time) {
   // big worlds: the sun's shadow box follows you, and far-away land isn't drawn
   if (P.sun) { const sx = Math.round(PL.pos.x / 8) * 8, sz = Math.round(PL.pos.z / 8) * 8; P.sun.target.position.set(sx, 0, sz); P.sun.position.set(sx + 40, 80, sz + 25); }
   P.cullT = (P.cullT || 0) - dt;
-  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < 108; } }
+  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < (LITE.on ? 70 : 108); } }
   // regen
   const regen = (time - PL.lastHit > 4 ? 3 : 0) + helperCount('farmer') * 1.2;
   if (PL.deadT <= 0) PL.hp = Math.min(PL.maxHp, PL.hp + regen * dt);

@@ -281,7 +281,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.1.1</div>
+<div id="verTag">Update 2.1.2</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -363,7 +363,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.1.1 · Star Bits &amp; Pets</div>
+  <div id="verBig">Update 2.1.2 · Star Bits &amp; Pets</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -387,8 +387,9 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
   <div class="row" id="seedRow"><span class="sub">Galaxy seed <b id="seedNow"></b> · in a lobby, the lobby code is the seed</span>
     <input id="seedIn" maxlength="6" inputmode="numeric" placeholder="any number" autocomplete="off" style="width:110px">
     <button id="bSeed" class="btn ghost small" type="button">New galaxy</button>
-    <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button></div>
-  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.0.2</span></div>
+    <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button>
+    <button id="bLite" class="btn ghost small" type="button" title="Turns off shadows and glow effects, lowers the resolution and view distance so the game runs smoother on slower computers">Lag reducer: off</button></div>
+  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.1.2</span></div>
 </div>
 
 <div id="invBox" class="sheet" hidden>
@@ -456,7 +457,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.1</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.2</span></header>
     <div class="cardbody">
       <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
       <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
@@ -1735,12 +1736,16 @@ function mineralsFound() { return Object.keys(save.minerals).length; }
 /* ================= RENDERER ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 let QUALITY = 'high';
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+// 2.1.2 lag reducer: a setting on this computer (title screen button). Lower resolution, no shadows,
+// no bloom, shorter view distance and fewer clouds.
+const LITE = { on: (() => { try { return localStorage.getItem('galaxy-beyond-lite') === '1'; } catch (e) { return false; } })() };
+const litePR = () => LITE.on ? Math.min(devicePixelRatio || 1, 1) * 0.75 : Math.min(devicePixelRatio || 1, 2);
+renderer.setPixelRatio(litePR());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LITE.on;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 renderer.domElement.tabIndex = 0;
@@ -1764,6 +1769,8 @@ const GRADE_SHADER = {
 };
 const POST = { on: false, composer: null, render: null, bloom: null, slow: 0 };
 function initPost() {
+  if (POST.composer) { POST.on = !LITE.on; POST.slow = 0; return; }
+  if (LITE.on) return;
   try {
     if (!renderer.capabilities.isWebGL2 || !THREE.EffectComposer || /[?&#]nofx/.test(location.href)) return;
     const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr;
@@ -1787,6 +1794,14 @@ function renderFrame(scene, cam, dt) {
     renderer.toneMapping = THREE.NoToneMapping;
     POST.render.scene = scene; POST.render.camera = cam; POST.composer.render(dt);
   } else { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, cam); }
+}
+function setLite(on) {
+  LITE.on = !!on; try { localStorage.setItem('galaxy-beyond-lite', LITE.on ? '1' : '0'); } catch (e) { }
+  renderer.setPixelRatio(litePR()); renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = !LITE.on;
+  if (LITE.on) POST.on = false; else initPost();
+  if (POST.composer) { POST.composer.setPixelRatio(renderer.getPixelRatio()); resizePost(); }
+  const b = $('bLite'); if (b) { b.textContent = `Lag reducer: ${LITE.on ? 'ON' : 'off'}`; b.classList.toggle('ghost', !LITE.on); }
 }
 function resizePost() { if (POST.composer) { POST.composer.setSize(innerWidth, innerHeight); } }
 
@@ -3631,10 +3646,11 @@ function enterPlanet(p, landNormal) {
   // sky, light, fog
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMaterial(th.skyTop, th.skyBot)); scene.add(sky); P.sky = sky;
   scene.fog = ['ocean', 'tropic'].includes(th.key) ? new THREE.Fog(th.skyBot, 45, 170) : new THREE.Fog(th.skyBot, 32, 110);
+  if (LITE.on) { scene.fog.near *= 0.6; scene.fog.far = 72; } // 2.1.2 lag reducer: see less far, draw less
   scene.add(new THREE.HemisphereLight(th.skyTop, th.soil, 0.62));
   scene.add(new THREE.AmbientLight(th.skyBot, 0.14));
   const sun = new THREE.DirectionalLight(0xffeccc, 1.25); sun.position.set(W / 2 + 40, 80, D / 2 + 25); sun.target.position.set(W / 2, 0, D / 2);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
+  sun.castShadow = !LITE.on; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target); P.sun = sun;
   const sunS = glowSprite('#fff3c0', 90, 0.9); sunS.position.set(W / 2 + 300, 260, D / 2 + 190); sunS.material.fog = false; scene.add(sunS);
   const moonCol = PLANETS[(p.id + 3) % PLANETS.length].theme.ramp[2];
@@ -3644,7 +3660,7 @@ function enterPlanet(p, landNormal) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xffffff, fog: false })));
   }
   P.clouds = [];
-  for (let i = 0; i < 14; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
+  for (let i = 0, nc = LITE.on ? 4 : 14; i < nc; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
   if (P.liq && !P.liq.dmg) { const lm = makeWater(P.liq, th); scene.add(lm); P.liqMesh = lm; }
   else if (P.liq) { const lm = new THREE.Mesh(new THREE.PlaneGeometry(W + 120, D + 120), new THREE.MeshLambertMaterial({ color: P.liq.color, transparent: true, opacity: P.liq.dmg ? 0.92 : 0.7, emissive: P.liq.dmg ? new THREE.Color(P.liq.color) : new THREE.Color('#000'), emissiveIntensity: P.liq.dmg ? 0.8 : 0, side: THREE.DoubleSide })); lm.rotation.x = -Math.PI / 2; lm.position.set(W / 2, P.liq.y, D / 2); scene.add(lm); P.liqMesh = lm; }
   spawnFish(); spawnCritters();
@@ -4010,7 +4026,7 @@ function updatePlanet(dt, time) {
   // big worlds: the sun's shadow box follows you, and far-away land isn't drawn
   if (P.sun) { const sx = Math.round(PL.pos.x / 8) * 8, sz = Math.round(PL.pos.z / 8) * 8; P.sun.target.position.set(sx, 0, sz); P.sun.position.set(sx + 40, 80, sz + 25); }
   P.cullT = (P.cullT || 0) - dt;
-  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < 108; } }
+  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < (LITE.on ? 70 : 108); } }
   // regen
   const regen = (time - PL.lastHit > 4 ? 3 : 0) + helperCount('farmer') * 1.2;
   if (PL.deadT <= 0) PL.hp = Math.min(PL.maxHp, PL.hp + regen * dt);
@@ -7030,6 +7046,8 @@ $('bStart').addEventListener('click', () => {
   $('title').hidden = true; updateStats();
   if (!save.introDone) startCutscene(); else { resetShipAtStart(); enterSpaceMode(); if (tutWantsEarth()) goToEarth(`Welcome back, ${save.name}! Let's finish the tutorial.`); else toast(`Welcome back, ${save.name}!`, 'gold'); }
 });
+$('bLite').addEventListener('click', () => { setLite(!LITE.on); toast(LITE.on ? 'Lag reducer ON: smoother game, simpler graphics.' : 'Lag reducer off: full graphics.', 'good'); });
+setLite(LITE.on);
 $('bFriends').addEventListener('click', () => { $('lobbyBox').hidden = !$('lobbyBox').hidden; });
 $('bHost').addEventListener('click', () => { audioInit(); netHost(); });
 $('bJoin').addEventListener('click', () => { audioInit(); netJoin(); });

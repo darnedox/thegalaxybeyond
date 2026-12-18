@@ -98,6 +98,8 @@ $('bStart').addEventListener('click', () => {
   $('title').hidden = true; updateStats();
   if (!save.introDone) startCutscene(); else { resetShipAtStart(); enterSpaceMode(); if (tutWantsEarth()) goToEarth(`Welcome back, ${save.name}! Let's finish the tutorial.`); else toast(`Welcome back, ${save.name}!`, 'gold'); }
 });
+$('bLite').addEventListener('click', () => { setLite(!LITE.on); toast(LITE.on ? 'Lag reducer ON: smoother game, simpler graphics.' : 'Lag reducer off: full graphics.', 'good'); });
+setLite(LITE.on);
 $('bFriends').addEventListener('click', () => { $('lobbyBox').hidden = !$('lobbyBox').hidden; });
 $('bHost').addEventListener('click', () => { audioInit(); netHost(); });
 $('bJoin').addEventListener('click', () => { audioInit(); netJoin(); });

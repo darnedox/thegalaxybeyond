@@ -1,12 +1,16 @@
 /* ================= RENDERER ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 let QUALITY = 'high';
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+// 2.1.2 lag reducer: a setting on this computer (title screen button). Lower resolution, no shadows,
+// no bloom, shorter view distance and fewer clouds.
+const LITE = { on: (() => { try { return localStorage.getItem('galaxy-beyond-lite') === '1'; } catch (e) { return false; } })() };
+const litePR = () => LITE.on ? Math.min(devicePixelRatio || 1, 1) * 0.75 : Math.min(devicePixelRatio || 1, 2);
+renderer.setPixelRatio(litePR());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LITE.on;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 renderer.domElement.tabIndex = 0;
@@ -30,6 +34,8 @@ const GRADE_SHADER = {
 };
 const POST = { on: false, composer: null, render: null, bloom: null, slow: 0 };
 function initPost() {
+  if (POST.composer) { POST.on = !LITE.on; POST.slow = 0; return; }
+  if (LITE.on) return;
   try {
     if (!renderer.capabilities.isWebGL2 || !THREE.EffectComposer || /[?&#]nofx/.test(location.href)) return;
     const pr = renderer.getPixelRatio(), w = innerWidth * pr, h = innerHeight * pr;
@@ -53,6 +59,14 @@ function renderFrame(scene, cam, dt) {
     renderer.toneMapping = THREE.NoToneMapping;
     POST.render.scene = scene; POST.render.camera = cam; POST.composer.render(dt);
   } else { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, cam); }
+}
+function setLite(on) {
+  LITE.on = !!on; try { localStorage.setItem('galaxy-beyond-lite', LITE.on ? '1' : '0'); } catch (e) { }
+  renderer.setPixelRatio(litePR()); renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = !LITE.on;
+  if (LITE.on) POST.on = false; else initPost();
+  if (POST.composer) { POST.composer.setPixelRatio(renderer.getPixelRatio()); resizePost(); }
+  const b = $('bLite'); if (b) { b.textContent = `Lag reducer: ${LITE.on ? 'ON' : 'off'}`; b.classList.toggle('ghost', !LITE.on); }
 }
 function resizePost() { if (POST.composer) { POST.composer.setSize(innerWidth, innerHeight); } }
 
