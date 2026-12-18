@@ -5920,7 +5920,7 @@ function hatModel(id) {
   const g = new THREE.Group(), M = (c, o) => stdMat(c, Object.assign({ roughness: 0.5, metalness: 0.1 }, o));
   const cyl = (r1, r2, h, m, y) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 28), m); c.position.y = y; c.castShadow = true; g.add(c); return c; };
   const bl = (r, m, x, y, z) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), m); s.position.set(x, y, z); g.add(s); return s; };
-  if (id === 'tiny') { const bk = M('#1c1c24', { roughness: 0.35 }); cyl(0.34, 0.34, 0.03, bk, 0.02); cyl(0.2, 0.2, 0.42, bk, 0.23); cyl(0.205, 0.205, 0.07, M('#e8203f'), 0.08); g.scale.setScalar(0.08); }
+  if (id === 'tiny') { const bk = M('#1c1c24', { roughness: 0.35 }); cyl(0.34, 0.34, 0.03, bk, 0.02); cyl(0.2, 0.2, 0.42, bk, 0.23); cyl(0.205, 0.205, 0.07, M('#e8203f'), 0.08); g.scale.setScalar(0.2); }
   else if (id === 'party') { const c = cyl(0, 0.15, 0.42, M('#ff5ac8'), 0.2); c.rotation.z = 0.12; bl(0.06, M('#ffe14d'), -0.025, 0.42, 0); for (let i = 0; i < 5; i++) bl(0.025, M(['#5affc8', '#ffe14d', '#3a8aff'][i % 3]), Math.sin(i * 1.3) * 0.1, 0.06 + i * 0.06, Math.cos(i * 1.3) * 0.1 * (1 - i * 0.15)); }
   else if (id === 'cowboy') { const br = M('#8a5a2e'); cyl(0.44, 0.44, 0.03, br, 0.02).scale.set(1, 1, 0.85); cyl(0.19, 0.23, 0.24, br, 0.14); cyl(0.235, 0.235, 0.05, M('#3a2010'), 0.05); }
   else if (id === 'top') { const bk = M('#1c1c24', { roughness: 0.35 }); cyl(0.34, 0.34, 0.03, bk, 0.02); cyl(0.2, 0.2, 0.42, bk, 0.23); cyl(0.205, 0.205, 0.07, M('#e8203f'), 0.08); }
