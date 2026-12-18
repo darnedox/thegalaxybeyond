@@ -14,6 +14,7 @@ const HATS = [
   { id: 'wizard', name: 'Wizard hat', price: 75, icon: '🧙' },
   { id: 'propeller', name: 'Propeller cap', price: 90, icon: '🚁' },
   { id: 'crown', name: 'Royal crown', price: 150, icon: '👑' },
+  { id: 'tiny', name: 'Tiny hat', price: 10, icon: '🤏' }, // 2.1.3: always super tiny, you can barely see it
 ];
 const BIG_HEAD_PRICE = 100;
 const BOMB_PACKS = [{ n: 3, price: 15 }, { n: 10, price: 45 }];
@@ -74,7 +75,8 @@ function hatModel(id) {
   const g = new THREE.Group(), M = (c, o) => stdMat(c, Object.assign({ roughness: 0.5, metalness: 0.1 }, o));
   const cyl = (r1, r2, h, m, y) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 28), m); c.position.y = y; c.castShadow = true; g.add(c); return c; };
   const bl = (r, m, x, y, z) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), m); s.position.set(x, y, z); g.add(s); return s; };
-  if (id === 'party') { const c = cyl(0, 0.15, 0.42, M('#ff5ac8'), 0.2); c.rotation.z = 0.12; bl(0.06, M('#ffe14d'), -0.025, 0.42, 0); for (let i = 0; i < 5; i++) bl(0.025, M(['#5affc8', '#ffe14d', '#3a8aff'][i % 3]), Math.sin(i * 1.3) * 0.1, 0.06 + i * 0.06, Math.cos(i * 1.3) * 0.1 * (1 - i * 0.15)); }
+  if (id === 'tiny') { const bk = M('#1c1c24', { roughness: 0.35 }); cyl(0.34, 0.34, 0.03, bk, 0.02); cyl(0.2, 0.2, 0.42, bk, 0.23); cyl(0.205, 0.205, 0.07, M('#e8203f'), 0.08); g.scale.setScalar(0.08); }
+  else if (id === 'party') { const c = cyl(0, 0.15, 0.42, M('#ff5ac8'), 0.2); c.rotation.z = 0.12; bl(0.06, M('#ffe14d'), -0.025, 0.42, 0); for (let i = 0; i < 5; i++) bl(0.025, M(['#5affc8', '#ffe14d', '#3a8aff'][i % 3]), Math.sin(i * 1.3) * 0.1, 0.06 + i * 0.06, Math.cos(i * 1.3) * 0.1 * (1 - i * 0.15)); }
   else if (id === 'cowboy') { const br = M('#8a5a2e'); cyl(0.44, 0.44, 0.03, br, 0.02).scale.set(1, 1, 0.85); cyl(0.19, 0.23, 0.24, br, 0.14); cyl(0.235, 0.235, 0.05, M('#3a2010'), 0.05); }
   else if (id === 'top') { const bk = M('#1c1c24', { roughness: 0.35 }); cyl(0.34, 0.34, 0.03, bk, 0.02); cyl(0.2, 0.2, 0.42, bk, 0.23); cyl(0.205, 0.205, 0.07, M('#e8203f'), 0.08); }
   else if (id === 'wizard') { const pu = M('#5a2ab0'); cyl(0.36, 0.36, 0.03, pu, 0.02); const c = cyl(0, 0.24, 0.7, pu, 0.37); c.rotation.z = -0.15; for (let i = 0; i < 4; i++) bl(0.035, M('#ffe14d', { emissive: '#ffe14d', emissiveIntensity: 0.8 }), Math.sin(i * 2) * 0.17 * (1 - i * 0.2), 0.12 + i * 0.13, Math.cos(i * 2) * 0.17 * (1 - i * 0.2)); }
@@ -101,7 +103,7 @@ function applyCos(g, hat, big) {
   if (u.hatM) { u.head.remove(u.hatM); u.hatM = null; }
   if (u.head0y === undefined) u.head0y = u.head.position.y;
   u.head.scale.setScalar(big ? 1.8 : 1); u.head.position.y = u.head0y + (big ? 0.24 : 0);
-  if (hat && HATS.some(h => h.id === hat)) { u.hatM = hatModel(hat); u.hatM.position.y = 0.22; u.head.add(u.hatM); }
+  if (hat && HATS.some(h => h.id === hat)) { u.hatM = hatModel(hat); u.hatM.position.y = 0.22; if (hat === 'tiny') { u.hatM.scale.divideScalar(u.head.scale.x); u.hatM.position.y = 0.285; } u.head.add(u.hatM); } // the tiny hat stays tiny, even on a big head
 }
 function spinHat(g, dt) { const p = g && g.userData.hatM && g.userData.hatM.userData.prop; if (p) p.rotation.y += dt * 14; }
 
