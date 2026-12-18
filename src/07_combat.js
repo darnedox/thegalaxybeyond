@@ -413,11 +413,11 @@ function updateVillagers(dt, time) {
 }
 
 /* ---------- helpers (your crew) ---------- */
-function helperCount(cls) { return save.helpers.filter(h => h.cls === cls).length; }
+function helperCount(cls) { return save.hideHelpers ? 0 : save.helpers.filter(h => h.cls === cls).length; } // 2.1.1: hidden helpers take a break
 function spawnHelperFollowers() {
   if (!P) return;
   P.helpers.forEach(h => P.scene.remove(h.g)); P.helpers = [];
-  const list = save.helpers.slice(-8);
+  const list = save.hideHelpers ? [] : save.helpers.slice(-8);
   list.forEach((h, i) => {
     const g = buildVillager(['#9fe6ff', '#ffd6a8', '#c9b8ff', '#a8ffcf'][i % 4], h.cls);
     g.scale.setScalar(0.85); g.position.set(PL.pos.x + (i % 4) - 1.5, PL.pos.y, PL.pos.z + 2 + Math.floor(i / 4));
@@ -477,7 +477,7 @@ function zapLine(a, b) {
 /* ---------- helper pods in space ---------- */
 const pods = [];
 function updatePods(dt, time) {
-  const n = Math.min(8, save.helpers.length);
+  const n = save.hideHelpers ? 0 : Math.min(8, save.helpers.length);
   while (pods.length < n) { const h = save.helpers[pods.length], c = HELPER_CLASSES[h.cls].hat, g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), stdMat(c, { emissive: c, emissiveIntensity: 0.5, metalness: 0.5, roughness: 0.3 })), glowSprite(c, 5, 0.6)); g.position.copy(ship.g.position); space.add(g); pods.push(g); }
   while (pods.length > n) space.remove(pods.pop());
   pods.forEach((g, i) => {

@@ -281,7 +281,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.1</div>
+<div id="verTag">Update 2.1.1</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -363,7 +363,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.1 · Star Bits &amp; Pets</div>
+  <div id="verBig">Update 2.1.1 · Star Bits &amp; Pets</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -456,7 +456,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.1</span></header>
     <div class="cardbody">
       <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
       <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
@@ -4880,11 +4880,11 @@ function updateVillagers(dt, time) {
 }
 
 /* ---------- helpers (your crew) ---------- */
-function helperCount(cls) { return save.helpers.filter(h => h.cls === cls).length; }
+function helperCount(cls) { return save.hideHelpers ? 0 : save.helpers.filter(h => h.cls === cls).length; } // 2.1.1: hidden helpers take a break
 function spawnHelperFollowers() {
   if (!P) return;
   P.helpers.forEach(h => P.scene.remove(h.g)); P.helpers = [];
-  const list = save.helpers.slice(-8);
+  const list = save.hideHelpers ? [] : save.helpers.slice(-8);
   list.forEach((h, i) => {
     const g = buildVillager(['#9fe6ff', '#ffd6a8', '#c9b8ff', '#a8ffcf'][i % 4], h.cls);
     g.scale.setScalar(0.85); g.position.set(PL.pos.x + (i % 4) - 1.5, PL.pos.y, PL.pos.z + 2 + Math.floor(i / 4));
@@ -4944,7 +4944,7 @@ function zapLine(a, b) {
 /* ---------- helper pods in space ---------- */
 const pods = [];
 function updatePods(dt, time) {
-  const n = Math.min(8, save.helpers.length);
+  const n = save.hideHelpers ? 0 : Math.min(8, save.helpers.length);
   while (pods.length < n) { const h = save.helpers[pods.length], c = HELPER_CLASSES[h.cls].hat, g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), stdMat(c, { emissive: c, emissiveIntensity: 0.5, metalness: 0.5, roughness: 0.3 })), glowSprite(c, 5, 0.6)); g.position.copy(ship.g.position); space.add(g); pods.push(g); }
   while (pods.length > n) space.remove(pods.pop());
   pods.forEach((g, i) => {
@@ -5161,9 +5161,11 @@ const BLUEPRINTS = [
 const CREW = { job: null };
 function openCrew() {
   if (mode !== 'planet' || !P) return;
-  const n = helperCount('builder');
-  $('crewInfo').innerHTML = n ? `You have <b>${n}</b> builder${n > 1 ? 's' : ''}. They bring their own blocks! Pick something and they will build it right in front of you.${CREW.job ? `<br>Now building: <b>${CREW.job.name}</b> (${CREW.job.i}/${CREW.job.cells.length})` : ''}`
-    : 'You have no builders yet. Beat a boss and save its village to get a builder helper!';
+  const n = helperCount('builder'), all = save.helpers.length;
+  const tog = all ? `<button type="button" class="btn ${save.hideHelpers ? '' : 'ghost '}small" id="bHideHelpers" style="margin-bottom:8px">${save.hideHelpers ? '👀 Bring my helpers back' : '🙈 Hide my helpers'}</button><br>` : '';
+  $('crewInfo').innerHTML = tog + (save.hideHelpers ? 'Your helpers are taking a break on your rocket. While they rest they don\'t mine, fight, farm or build.' : n ? `You have <b>${n}</b> builder${n > 1 ? 's' : ''}. They bring their own blocks! Pick something and they will build it right in front of you.${CREW.job ? `<br>Now building: <b>${CREW.job.name}</b> (${CREW.job.i}/${CREW.job.cells.length})` : ''}`
+    : 'You have no builders yet. Beat a boss and save its village to get a builder helper!');
+  const hb = $('bHideHelpers'); if (hb) hb.onclick = () => { save.hideHelpers = !save.hideHelpers; if (save.hideHelpers) crewEnd(); spawnHelperFollowers(); writeSave(); SFX.place(); toast(save.hideHelpers ? 'Your helpers are resting on your rocket.' : 'Your helpers are back!'); openCrew(); };
   $('crewList').innerHTML = BLUEPRINTS.map((b, i) => `<button type="button" class="btn crewbtn" data-bp="${i}" ${n ? '' : 'disabled'}><span>${b.icon}</span>${b.name}<small>${b.fn().length} blocks</small></button>`).join('')
     + (CREW.job ? '<button type="button" class="btn ghost crewbtn" data-bp="stop"><span>✋</span>Stop building</button>' : '');
   showSheet('crewBox');
@@ -5835,16 +5837,16 @@ addEventListener('keydown', e => {
    Save fields (old saves get defaults in shopInit): bits, bombs, hats [ids owned], hat (worn id or ''),
    bigOwned, bigOn, pets {kind: {on, o (outfit worn), outs [outfits owned]}}, seen21. */
 const HATS = [
-  { id: 'party', name: 'Party hat', price: 60, icon: '🥳' },
-  { id: 'cowboy', name: 'Cowboy hat', price: 90, icon: '🤠' },
-  { id: 'top', name: 'Top hat', price: 120, icon: '🎩' },
-  { id: 'wizard', name: 'Wizard hat', price: 150, icon: '🧙' },
-  { id: 'propeller', name: 'Propeller cap', price: 180, icon: '🚁' },
-  { id: 'crown', name: 'Royal crown', price: 300, icon: '👑' },
+  { id: 'party', name: 'Party hat', price: 30, icon: '🥳' },
+  { id: 'cowboy', name: 'Cowboy hat', price: 45, icon: '🤠' },
+  { id: 'top', name: 'Top hat', price: 60, icon: '🎩' },
+  { id: 'wizard', name: 'Wizard hat', price: 75, icon: '🧙' },
+  { id: 'propeller', name: 'Propeller cap', price: 90, icon: '🚁' },
+  { id: 'crown', name: 'Royal crown', price: 150, icon: '👑' },
 ];
-const BIG_HEAD_PRICE = 200;
-const BOMB_PACKS = [{ n: 3, price: 30 }, { n: 10, price: 90 }];
-const mineralBits = id => 1 + MINERALS[id].tier * 2; // tier 1 = 3 Star Bits ... tier 10 = 21
+const BIG_HEAD_PRICE = 100;
+const BOMB_PACKS = [{ n: 3, price: 15 }, { n: 10, price: 45 }];
+const mineralBits = id => MINERALS[id].tier; // 2.1.1: tier 1 = 1 Star Bit ... tier 10 = 10
 let shopTab = 'trade';
 
 function shopInit() {
@@ -6029,17 +6031,17 @@ addEventListener('keydown', e => {
      Once you own one you keep it forever and can wear it any time.
    - Friends in a lobby see your pets and their outfits. */
 const PET_KINDS = [
-  { k: 'dog', name: 'Dog', icon: '🐶', price: 250 },
-  { k: 'cat', name: 'Cat', icon: '🐱', price: 250 },
-  { k: 'bunny', name: 'Bunny', icon: '🐰', price: 300 },
-  { k: 'snake', name: 'Snake', icon: '🐍', price: 400 },
+  { k: 'dog', name: 'Dog', icon: '🐶', price: 125 },
+  { k: 'cat', name: 'Cat', icon: '🐱', price: 125 },
+  { k: 'bunny', name: 'Bunny', icon: '🐰', price: 150 },
+  { k: 'snake', name: 'Snake', icon: '🐍', price: 200 },
 ];
 const OUTFITS = [
   { k: 'halloween', name: 'Halloween', icon: '🎃', month: () => 9, monthName: () => 'October' },
   { k: 'christmas', name: 'Christmas', icon: '🎄', month: () => 11, monthName: () => 'December' },
   { k: 'easter', name: 'Easter', icon: '🥚', month: y => easterMonth(y), monthName: () => { const n = new Date(), y = n.getFullYear(), m = easterMonth(y) < n.getMonth() ? easterMonth(y + 1) : easterMonth(y); return m === 2 ? 'March' : 'April'; } },
 ];
-const OUTFIT_PRICE = 120;
+const OUTFIT_PRICE = 60;
 // month (0-11) that Easter Sunday falls in (the usual calendar formula)
 function easterMonth(y) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
@@ -6162,14 +6164,20 @@ function petsTick(dt) {
     const p = a.g.position, dP = Math.hypot(p.x - PL.pos.x, p.z - PL.pos.z);
     a.away = Math.abs(p.y - PL.pos.y) > 2.6 ? (a.away || 0) + dt : 0;
     let moving = false, fast = false;
-    if (dP > 32 || Math.abs(p.y - PL.pos.y) > 10 || (a.away > 1.5 && PL.onGround) || (a.stuck > 1.5 && (dP > 4 || Math.abs(p.y - PL.pos.y) > 2.5)) || PL.deadT > 0) petCatchUp(a);
-    else if (dP > 2.4 + (a.i - 6) * 0.5) {
-      a.dir = Math.atan2(PL.pos.x - p.x, PL.pos.z - p.z); const spd = dP > 8 ? 6.5 : 3.4; fast = dP > 8;
-      moving = petStep(a, dt, spd); petProgress(a, dP, spd, dt);
-    } else { a.stuck = 0; a.prevD = undefined; if (Math.random() < dt * 0.5) a.dir += (Math.random() - 0.5) * 1.5; }
+    // 2.1.1: pets walk beside you, a little in front, so you can see them in first person too
+    const k = a.i - 6, sa = PL.yaw + Math.PI + (k % 2 ? -1 : 1) * (0.75 + Math.floor(k / 2) * 0.45), sx = PL.pos.x + Math.sin(sa) * 2.3, sz = PL.pos.z + Math.cos(sa) * 2.3, dS = Math.hypot(sx - p.x, sz - p.z);
+    if (dP > 32 || Math.abs(p.y - PL.pos.y) > 10 || (a.away > 1.5 && PL.onGround) || (a.stuck > 1.5 && (dS > 4 || Math.abs(p.y - PL.pos.y) > 2.5)) || PL.deadT > 0) petBeside(a, sx, sz);
+    else if (dS > 0.5) {
+      a.dir = Math.atan2(sx - p.x, sz - p.z); const spd = dS > 6 ? 7 : dS > 2 ? 5 : 3; fast = dS > 6;
+      moving = petStep(a, dt, spd); petProgress(a, dS, spd, dt);
+    } else { a.stuck = 0; a.prevD = undefined; a.dir = PL.yaw + Math.PI; }
     poseAnimal(a, dt, moving, fast); animatePet(a, dt, moving);
   }
   remotePetsTick(dt);
+}
+function petBeside(a, x, z) {
+  const f = petSpot(x, PL.pos.y + 0.2, z);
+  if (f !== null && Math.abs(f - PL.pos.y) < 1.5) { a.g.position.set(x, f, z); a.stuck = 0; a.away = 0; a.vy = 0; a.prevD = undefined; } else petCatchUp(a);
 }
 function animatePet(a, dt, moving) {
   a.head.position.y = a.head0 ? a.head0.y : a.head.position.y; // no grazing for pets
@@ -6411,7 +6419,7 @@ function updateStats() {
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
 const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>K</kbd> Star Bits Shop<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
-const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
+const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
 function setHelp() { $('help').innerHTML = mode === 'planet' ? HELP_PLANET : HELP_SPACE; }
 
 /* ---------- title screen ---------- */

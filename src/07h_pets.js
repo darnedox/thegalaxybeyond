@@ -5,17 +5,17 @@
      Once you own one you keep it forever and can wear it any time.
    - Friends in a lobby see your pets and their outfits. */
 const PET_KINDS = [
-  { k: 'dog', name: 'Dog', icon: '🐶', price: 250 },
-  { k: 'cat', name: 'Cat', icon: '🐱', price: 250 },
-  { k: 'bunny', name: 'Bunny', icon: '🐰', price: 300 },
-  { k: 'snake', name: 'Snake', icon: '🐍', price: 400 },
+  { k: 'dog', name: 'Dog', icon: '🐶', price: 125 },
+  { k: 'cat', name: 'Cat', icon: '🐱', price: 125 },
+  { k: 'bunny', name: 'Bunny', icon: '🐰', price: 150 },
+  { k: 'snake', name: 'Snake', icon: '🐍', price: 200 },
 ];
 const OUTFITS = [
   { k: 'halloween', name: 'Halloween', icon: '🎃', month: () => 9, monthName: () => 'October' },
   { k: 'christmas', name: 'Christmas', icon: '🎄', month: () => 11, monthName: () => 'December' },
   { k: 'easter', name: 'Easter', icon: '🥚', month: y => easterMonth(y), monthName: () => { const n = new Date(), y = n.getFullYear(), m = easterMonth(y) < n.getMonth() ? easterMonth(y + 1) : easterMonth(y); return m === 2 ? 'March' : 'April'; } },
 ];
-const OUTFIT_PRICE = 120;
+const OUTFIT_PRICE = 60;
 // month (0-11) that Easter Sunday falls in (the usual calendar formula)
 function easterMonth(y) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
@@ -138,14 +138,20 @@ function petsTick(dt) {
     const p = a.g.position, dP = Math.hypot(p.x - PL.pos.x, p.z - PL.pos.z);
     a.away = Math.abs(p.y - PL.pos.y) > 2.6 ? (a.away || 0) + dt : 0;
     let moving = false, fast = false;
-    if (dP > 32 || Math.abs(p.y - PL.pos.y) > 10 || (a.away > 1.5 && PL.onGround) || (a.stuck > 1.5 && (dP > 4 || Math.abs(p.y - PL.pos.y) > 2.5)) || PL.deadT > 0) petCatchUp(a);
-    else if (dP > 2.4 + (a.i - 6) * 0.5) {
-      a.dir = Math.atan2(PL.pos.x - p.x, PL.pos.z - p.z); const spd = dP > 8 ? 6.5 : 3.4; fast = dP > 8;
-      moving = petStep(a, dt, spd); petProgress(a, dP, spd, dt);
-    } else { a.stuck = 0; a.prevD = undefined; if (Math.random() < dt * 0.5) a.dir += (Math.random() - 0.5) * 1.5; }
+    // 2.1.1: pets walk beside you, a little in front, so you can see them in first person too
+    const k = a.i - 6, sa = PL.yaw + Math.PI + (k % 2 ? -1 : 1) * (0.75 + Math.floor(k / 2) * 0.45), sx = PL.pos.x + Math.sin(sa) * 2.3, sz = PL.pos.z + Math.cos(sa) * 2.3, dS = Math.hypot(sx - p.x, sz - p.z);
+    if (dP > 32 || Math.abs(p.y - PL.pos.y) > 10 || (a.away > 1.5 && PL.onGround) || (a.stuck > 1.5 && (dS > 4 || Math.abs(p.y - PL.pos.y) > 2.5)) || PL.deadT > 0) petBeside(a, sx, sz);
+    else if (dS > 0.5) {
+      a.dir = Math.atan2(sx - p.x, sz - p.z); const spd = dS > 6 ? 7 : dS > 2 ? 5 : 3; fast = dS > 6;
+      moving = petStep(a, dt, spd); petProgress(a, dS, spd, dt);
+    } else { a.stuck = 0; a.prevD = undefined; a.dir = PL.yaw + Math.PI; }
     poseAnimal(a, dt, moving, fast); animatePet(a, dt, moving);
   }
   remotePetsTick(dt);
+}
+function petBeside(a, x, z) {
+  const f = petSpot(x, PL.pos.y + 0.2, z);
+  if (f !== null && Math.abs(f - PL.pos.y) < 1.5) { a.g.position.set(x, f, z); a.stuck = 0; a.away = 0; a.vy = 0; a.prevD = undefined; } else petCatchUp(a);
 }
 function animatePet(a, dt, moving) {
   a.head.position.y = a.head0 ? a.head0.y : a.head.position.y; // no grazing for pets

@@ -8,16 +8,16 @@
    Save fields (old saves get defaults in shopInit): bits, bombs, hats [ids owned], hat (worn id or ''),
    bigOwned, bigOn, pets {kind: {on, o (outfit worn), outs [outfits owned]}}, seen21. */
 const HATS = [
-  { id: 'party', name: 'Party hat', price: 60, icon: '🥳' },
-  { id: 'cowboy', name: 'Cowboy hat', price: 90, icon: '🤠' },
-  { id: 'top', name: 'Top hat', price: 120, icon: '🎩' },
-  { id: 'wizard', name: 'Wizard hat', price: 150, icon: '🧙' },
-  { id: 'propeller', name: 'Propeller cap', price: 180, icon: '🚁' },
-  { id: 'crown', name: 'Royal crown', price: 300, icon: '👑' },
+  { id: 'party', name: 'Party hat', price: 30, icon: '🥳' },
+  { id: 'cowboy', name: 'Cowboy hat', price: 45, icon: '🤠' },
+  { id: 'top', name: 'Top hat', price: 60, icon: '🎩' },
+  { id: 'wizard', name: 'Wizard hat', price: 75, icon: '🧙' },
+  { id: 'propeller', name: 'Propeller cap', price: 90, icon: '🚁' },
+  { id: 'crown', name: 'Royal crown', price: 150, icon: '👑' },
 ];
-const BIG_HEAD_PRICE = 200;
-const BOMB_PACKS = [{ n: 3, price: 30 }, { n: 10, price: 90 }];
-const mineralBits = id => 1 + MINERALS[id].tier * 2; // tier 1 = 3 Star Bits ... tier 10 = 21
+const BIG_HEAD_PRICE = 100;
+const BOMB_PACKS = [{ n: 3, price: 15 }, { n: 10, price: 45 }];
+const mineralBits = id => MINERALS[id].tier; // 2.1.1: tier 1 = 1 Star Bit ... tier 10 = 10
 let shopTab = 'trade';
 
 function shopInit() {

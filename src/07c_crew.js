@@ -67,9 +67,11 @@ const BLUEPRINTS = [
 const CREW = { job: null };
 function openCrew() {
   if (mode !== 'planet' || !P) return;
-  const n = helperCount('builder');
-  $('crewInfo').innerHTML = n ? `You have <b>${n}</b> builder${n > 1 ? 's' : ''}. They bring their own blocks! Pick something and they will build it right in front of you.${CREW.job ? `<br>Now building: <b>${CREW.job.name}</b> (${CREW.job.i}/${CREW.job.cells.length})` : ''}`
-    : 'You have no builders yet. Beat a boss and save its village to get a builder helper!';
+  const n = helperCount('builder'), all = save.helpers.length;
+  const tog = all ? `<button type="button" class="btn ${save.hideHelpers ? '' : 'ghost '}small" id="bHideHelpers" style="margin-bottom:8px">${save.hideHelpers ? '👀 Bring my helpers back' : '🙈 Hide my helpers'}</button><br>` : '';
+  $('crewInfo').innerHTML = tog + (save.hideHelpers ? 'Your helpers are taking a break on your rocket. While they rest they don\'t mine, fight, farm or build.' : n ? `You have <b>${n}</b> builder${n > 1 ? 's' : ''}. They bring their own blocks! Pick something and they will build it right in front of you.${CREW.job ? `<br>Now building: <b>${CREW.job.name}</b> (${CREW.job.i}/${CREW.job.cells.length})` : ''}`
+    : 'You have no builders yet. Beat a boss and save its village to get a builder helper!');
+  const hb = $('bHideHelpers'); if (hb) hb.onclick = () => { save.hideHelpers = !save.hideHelpers; if (save.hideHelpers) crewEnd(); spawnHelperFollowers(); writeSave(); SFX.place(); toast(save.hideHelpers ? 'Your helpers are resting on your rocket.' : 'Your helpers are back!'); openCrew(); };
   $('crewList').innerHTML = BLUEPRINTS.map((b, i) => `<button type="button" class="btn crewbtn" data-bp="${i}" ${n ? '' : 'disabled'}><span>${b.icon}</span>${b.name}<small>${b.fn().length} blocks</small></button>`).join('')
     + (CREW.job ? '<button type="button" class="btn ghost crewbtn" data-bp="stop"><span>✋</span>Stop building</button>' : '');
   showSheet('crewBox');
