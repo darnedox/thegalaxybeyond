@@ -282,7 +282,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.1.4</div>
+<div id="verTag">Update 2.1.5</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -364,7 +364,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.1.4 · Go-Karts!</div>
+  <div id="verBig">Update 2.1.5 · Race Tracks!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -390,7 +390,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <button id="bSeed" class="btn ghost small" type="button">New galaxy</button>
     <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button>
     <button id="bLite" class="btn ghost small" type="button" title="Turns off shadows and glow effects, lowers the resolution and view distance so the game runs smoother on slower computers">Lag reducer: off</button></div>
-  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.1.4</span></div>
+  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo, "Hyperspin" by Waterflame. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.1.5</span></div>
 </div>
 
 <div id="invBox" class="sheet" hidden>
@@ -458,7 +458,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.4</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.5</span></header>
     <div class="cardbody" style="overflow:auto">
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
@@ -488,6 +488,12 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
   </div>
 </div>
 
+<div id="raceBox" class="sheet" hidden>
+  <div class="box" style="width:min(640px,100%)">
+    <header style="display:flex;align-items:center"><h3>🏁 Race Planet: pick a track</h3><button class="btn ghost small close" type="button" style="margin-left:auto">Close</button></header>
+    <div class="cardbody list" style="overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+  </div>
+</div>
 <div id="shopBox" class="sheet" hidden>
   <div class="box" style="width:min(760px,100%)">
     <header>
@@ -2489,6 +2495,24 @@ function warTrackTick(calm, drop) {
   if (target > 0 && e.paused) e.play().catch(() => {});
   if (WAR_TRACK.vol === 0 && !e.paused) e.pause();
 }
+/* "Hyperspin" by Waterflame (non-commercial game use allowed, ~133.7 BPM). music/hyperspin.mp3 is just its big beat drop,
+   looped 72 bars, for go-kart racing (2.1.5). */
+const RACE_TRACK = { el: null, ok: true, vol: 0, DROP: 0.85, DROP_END: 0.85 + 72 * 60 / 133.67 * 4 };
+function raceMusicOn() { return typeof mode !== 'undefined' && mode === 'planet' && !!P && !!P.p && !!P.p.race; }
+function raceTrackTick(on) {
+  if (!RACE_TRACK.el && RACE_TRACK.ok && on) {
+    try { const e = RACE_TRACK.el = new Audio('music/hyperspin.mp3'); e.volume = 0; e.preload = 'auto'; e.addEventListener('error', () => { RACE_TRACK.ok = false; }); } catch (e) { RACE_TRACK.ok = false; }
+  }
+  const e = RACE_TRACK.el; if (!RACE_TRACK.ok || !e) return false;
+  if (!e.paused && (e.currentTime >= RACE_TRACK.DROP_END || e.ended)) { try { e.currentTime = RACE_TRACK.DROP + Math.max(0, Math.min(0.1, e.currentTime - RACE_TRACK.DROP_END)); } catch (x) {} }
+  const target = AU.musicOn && on ? 0.55 : 0;
+  if (target > 0 && RACE_TRACK.vol === 0) { try { e.currentTime = RACE_TRACK.DROP; } catch (x) {} }
+  RACE_TRACK.vol += (target - RACE_TRACK.vol) * 0.08; if (Math.abs(target - RACE_TRACK.vol) < 0.003) RACE_TRACK.vol = target;
+  e.volume = Math.max(0, Math.min(1, RACE_TRACK.vol));
+  if (target > 0 && e.paused) e.play().catch(() => {});
+  if (RACE_TRACK.vol === 0 && !e.paused) e.pause();
+  return on && RACE_TRACK.ok;
+}
 function onAuroraPlanet() { return typeof mode !== 'undefined' && mode === 'planet' && P && P.p && P.p.theme && P.p.theme.key === 'aurora'; }
 function trackTick(lvl) {
   if (!TRACK.el && TRACK.ok) {
@@ -2506,8 +2530,9 @@ function trackTick(lvl) {
   }
   const inShip = typeof mode !== 'undefined' && mode === 'space' && !fight;
   spaceTrackTick(inShip);
-  const tide = themeTracksTick(fight);
-  const warDrop = lvl >= 3 && WAR_TRACK.ok, warCalm = !fight && onAuroraPlanet() && WAR_TRACK.ok;
+  const racing = raceTrackTick(!fight && raceMusicOn());
+  const tide = themeTracksTick(fight || racing) || racing;
+  const warDrop = lvl >= 3 && WAR_TRACK.ok, warCalm = !fight && !racing && onAuroraPlanet() && WAR_TRACK.ok;
   warTrackTick(warCalm, warDrop);
   const target = AU.musicOn && !inShip && !tide && !warDrop && !warCalm ? (fight ? 0.62 : 0.5) : 0;
   TRACK.vol += (target - TRACK.vol) * 0.06; if (Math.abs(target - TRACK.vol) < 0.003) TRACK.vol = target;
@@ -3433,7 +3458,7 @@ const ICON_KIND = { [B.TOP]: 'grass', [B.SOIL]: 'dirt', [B.ROCK]: 'rock', [B.WOO
 function blockIcon(t) { return drawIcon(ICON_KIND[t] || 'rock', blockSwatch(t)); }
 function blockSwatch(t) {
   const th = P ? P.p.theme : THEMES[0];
-  return { [B.TOP]: th.top, [B.SOIL]: th.soil, [B.ROCK]: th.rock, [B.WOOD]: th.wood, [B.CAP]: th.cap, [B.PLANKS]: shade(th.wood === '#fff4f8' ? '#e8b48a' : th.wood, 1.5), [B.BRICKS]: shade(th.rock, 1.4), [B.GLASS]: '#bfe9ff', [B.GLOW]: '#ffe680' }[t] || '#888';
+  return { [B.TOP]: th.top, [B.SOIL]: th.soil, [B.ROCK]: th.rock, [B.WOOD]: th.wood, [B.CAP]: th.cap, [B.PLANKS]: shade(th.wood === '#fff4f8' ? '#e8b48a' : th.wood, 1.5), [B.BRICKS]: th.road || shade(th.rock, 1.4), [B.GLASS]: '#bfe9ff', [B.GLOW]: '#ffe680' }[t] || '#888';
 }
 
 const _m4 = new THREE.Matrix4(), _col = new THREE.Color();
@@ -3487,7 +3512,7 @@ function densityAt(x, y, z) {
 function pieceColor(t) {
   const th = P.p.theme;
   if (t === B.PLANKS) return { c: th.wood === '#fff4f8' ? '#e8b48a' : shade(th.wood, 1.6), glow: 0 };
-  if (t === B.BRICKS) return { c: shade(th.rock, 1.8), glow: 0.05 };
+  if (t === B.BRICKS) return { c: th.road || shade(th.rock, 1.8), glow: 0.05 };
   if (t === B.GLOW) return { c: '#ffe680', glow: 1.0 };
   return { c: '#bfe9ff', glow: 0.1 };
 }
@@ -3656,9 +3681,9 @@ function enterPlanet(p, landNormal) {
   sun.castShadow = !LITE.on; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target); P.sun = sun;
   const sunS = glowSprite('#fff3c0', 90, 0.9); sunS.position.set(W / 2 + 300, 260, D / 2 + 190); sunS.material.fog = false; scene.add(sunS);
-  const moonCol = PLANETS[(p.id + 3) % PLANETS.length].theme.ramp[2];
+  const moonCol = PLANETS[(((p.id + 3) % PLANETS.length) + PLANETS.length) % PLANETS.length].theme.ramp[2];
   const moon = new THREE.Mesh(new THREE.SphereGeometry(55, 32, 20), new THREE.MeshBasicMaterial({ color: moonCol, fog: false })); moon.position.set(W / 2 - 260, 170, D / 2 - 330); scene.add(moon);
-  if (['lava', 'crystal', 'toxic', 'storm', 'shadow', 'neon', 'aurora'].includes(th.key)) { // stars in dark skies
+  if (th.stars || ['lava', 'crystal', 'toxic', 'storm', 'shadow', 'neon', 'aurora'].includes(th.key)) { // stars in dark skies
     const N = 600, pos = new Float32Array(N * 3), r = mulberry32(p.seed); for (let i = 0; i < N; i++) { const u = r() * 0.9 + 0.1, a = r() * 6.283, s2 = Math.sqrt(1 - u * u); pos.set([s2 * Math.cos(a) * 500 + W / 2, u * 500, s2 * Math.sin(a) * 500 + D / 2], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xffffff, fog: false })));
   }
@@ -4044,7 +4069,7 @@ function updatePlanet(dt, time) {
   else if (P.npcs && nearestNpc()) { const n = nearestNpc(); setPrompt(`Press <kbd>E</kbd> to talk to ${escapeHtml(n.d.role === 'citizen' ? 'this citizen' : n.d.name)}`); }
   else if (P.hq && Math.hypot(PL.pos.x - P.hq.x, PL.pos.z - P.hq.z) < 9) setPrompt('Space Inc. HQ, where it all began. The launch pad is right outside!');
   else if (wolfPrompt()) setPrompt(wolfPrompt());
-  else if (underground()) setPrompt('Lost in a cave? Press <kbd>U</kbd> to climb up to the surface');
+  else if (underground() && !P.p.race) setPrompt('Lost in a cave? Press <kbd>U</kbd> to climb up to the surface');
   else if (P.boss && !P.boss.dead && !P.boss.awake && Math.hypot(PL.pos.x - P.vc.x, PL.pos.z - P.vc.z) < 34) setPrompt('A village is trapped! Defeat the boss to free it.');
   else setPrompt('');
   $('lockHint').hidden = locked || lockFailed || uiOpen();
@@ -6273,10 +6298,12 @@ function bobDome(model, dt) { for (const a of model.userData.domePets || []) { a
 /* ================= 2.1.4: GO-KARTS + THE RACE PLANET =================
    - Buy a go-kart in the Star Bits Shop. Y hops in or out on any planet. W/S drive, A/D steer,
      Space jumps, Shift boosts. Kart colors are bought like hats. Friends see your kart.
-   - The Race Planet (pause menu) has a big loop track with ramps. Drive through the checkered start
-     line to start the clock: 3 laps, best time is saved. Everyone gets a kart there, even without buying one.
+   - The Race Planet (pause menu) has race tracks. Drive through the checkered start
+     line to start the clock: 3 laps, best time is saved per track. Everyone gets a kart there, even without buying one.
      No digging, building or bombs on the Race Planet, so the track stays perfect.
-   Save fields: kart (owned), kartCols [ids], kartCol (id), raceBest (seconds). */
+   2.1.5: the Race Planet button opens a track picker (4 tracks, each its own planet id -20..-23) with tunnels,
+   shortcuts, a bridge, jump ramps and glowing jump pads that launch karts. "Hyperspin" by Waterflame plays in races.
+   Save fields: kart (owned), kartCols [ids], kartCol (id), raceBests {trackId: seconds}. */
 const KART_PRICE = 100;
 const KART_COLORS = [
   { id: 'red', name: 'Racing red', hex: '#ff3b5c', price: 0 },
@@ -6287,17 +6314,16 @@ const KART_COLORS = [
 ];
 const RACE_LAPS = 3;
 const KART = { on: false, v: 0, P: null };
-const RACE = { id: -2, race: true, name: 'Race Planet', tier: 1, boss: false, seed: 4242, radius: 300, pos: new V3(), minerals: [0, 1, 2, 3],
-  theme: Object.assign({}, EARTH.theme, { key: 'race', label: 'Speedway', top: '#4fc85a', skyTop: '#2f7ae8', skyBot: '#ffe2b8' }) };
-const RACE_C = 64, RACE_G = 10;
-const raceR = a => 44 + 6 * Math.sin(2 * a) + 4 * Math.sin(3 * a + 1);
 
 function kartInit() {
   save.kart = !!save.kart; if (!Array.isArray(save.kartCols)) save.kartCols = ['red'];
   if (!KART_COLORS.some(c => c.id === save.kartCol) || !save.kartCols.includes(save.kartCol)) save.kartCol = 'red';
-  save.raceBest = +save.raceBest || 0;
+  if (!save.raceBests || typeof save.raceBests !== 'object') save.raceBests = {};
+  if (+save.raceBest && !save.raceBests.classic) save.raceBests.classic = +save.raceBest; // 2.1.4 loop = Sunny Speedway
   const hud = document.createElement('div'); hud.id = 'raceHud'; hud.hidden = true; $('planetHud').appendChild(hud);
   $('bRace').addEventListener('click', goRacePlanet);
+  if (!SHEETS.includes('raceBox')) SHEETS.push('raceBox');
+  $('raceBox').addEventListener('click', e => { const b = e.target.closest('[data-trk]'); if (b) raceGo(+b.dataset.trk); if (e.target.closest('.close')) { hideSheet('raceBox'); requestLock(); } });
 }
 function kartColIdx() { return Math.max(0, KART_COLORS.findIndex(c => c.id === save.kartCol)); }
 
@@ -6360,7 +6386,7 @@ function kartSteer(dt, f, s) {
   if (PL.swimming) { kartOff('Splash! You hopped out of your kart.'); return null; }
   const boost = keys.ShiftLeft || keys.ShiftRight, max = boost ? 22 : 15;
   if (PL.deadT > 0) KART.v = 0;
-  else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (boost ? 16 : 10) * dt) : damp(KART.v, max, 2, dt);
+  else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (boost ? 16 : 10) * dt) : damp(KART.v, max, 3, dt);
   else if (f < 0) KART.v = Math.max(-6, KART.v - 18 * dt);
   else KART.v = damp(KART.v, 0, 1.3, dt);
   if (s) PL.yaw -= s * 2.1 * dt * Math.sign(KART.v || 1) * Math.min(1, Math.abs(KART.v) / 3 + 0.25);
@@ -6376,72 +6402,211 @@ function kartOn() {
 }
 function kartOff(msg) { KART.on = false; KART.v = 0; if (KART.was3rd === false) PL.third = false; KART.was3rd = undefined; if (msg) toast(msg); }
 
-/* ---------- the Race Planet ---------- */
+/* ---------- the Race Planet (2.1.5: several tracks) ----------
+   Each track is a closed loop of control points [x, z, height, tunnel?] smoothed into a road.
+   Heights lift the road onto hills and bridges; "tunnel" segments dig through a mountain.
+   cuts = dirt shortcuts, ramps/pads = control point numbers where a jump ramp or jump pad sits. */
+const RACE_TRACKS = [
+  { id: 'canyon', name: 'Canyon Twister', icon: '🏜️', desc: 'Wiggly straights, a tunnel through the mesa and a big bridge where the track crosses itself.',
+    theme: { top: '#e3a25a', soil: '#b5643a', rock: '#c0704a', road: '#5e5550', skyTop: '#3f8fe8', skyBot: '#ffd9a8' },
+    pts: [[30,112,0],[46,106,0],[62,113,0],[78,106,0],[94,112,0],[110,100,0],[110,82,0],[96,72,3],[78,64,7],[60,56,7],[44,48,4],[26,42,0],[14,28,0],[22,14,0],[42,12,0,1],[62,16,0,1],[82,14,0],[104,16,0],[116,30,0],[106,44,0],[86,48,0],[68,62,0],[50,78,0],[30,84,0],[16,96,0]],
+    cuts: [[[110,100,0],[96,96,0],[94,84,0],[96,72,3]]], ramps: [2, 18], pads: [4, 11, 16, 22] },
+  { id: 'neon', name: 'Neon Night', icon: '🌃', desc: 'Glowing curbs, S-bends everywhere, a hairpin in the middle and two sneaky shortcuts.',
+    theme: { top: '#5a4aa8', soil: '#3a3070', rock: '#4a4580', road: '#26263a', skyTop: '#1a1450', skyBot: '#6a4ab0', stars: true }, glow: true,
+    pts: [[24,112,0],[44,104,0],[62,112,0],[80,104,0],[100,110,0],[114,98,0],[106,82,0],[116,64,0,1],[106,46,0],[114,28,0],[100,14,0],[80,22,0],[60,14,0],[40,22,0],[18,16,0],[14,34,0],[34,44,0],[58,46,0],[70,58,0],[58,70,0],[34,70,0],[16,80,0],[14,98,0]],
+    cuts: [[[80,104,0],[90,92,0],[106,82,0]], [[40,22,0],[30,30,0],[14,34,0]]], ramps: [11, 20], pads: [1, 6, 13, 16] },
+  { id: 'frost', name: 'Frosty Peaks', icon: '🏔️', desc: 'Climb the mountain on switchbacks, blast through the peak tunnel, then race all the way down.',
+    theme: { top: '#eef6ff', soil: '#b8c8dc', rock: '#8a98ac', road: '#4a5266', skyTop: '#5aa0f0', skyBot: '#e8f4ff' },
+    pts: [[28,114,0],[52,108,0],[76,114,0],[100,110,0],[116,96,2],[112,76,5],[92,72,7],[76,60,8],[88,48,9],[108,44,10],[114,26,12],[98,14,12],[76,16,12,1],[56,14,12,1],[38,18,12],[22,28,10],[16,48,7],[30,62,5],[22,78,3],[14,94,1],[16,108,0]],
+    cuts: [[[112,76,5],[110,60,8],[108,44,10]]], ramps: [1, 18], pads: [3, 10, 15, 19] },
+  { id: 'classic', name: 'Sunny Speedway', icon: '☀️', desc: 'The original big loop. Fast, wide and great for learning.',
+    theme: { road: '#5a5e68' }, pts: [], cuts: [], ramps: [5, 15], pads: [2, 10, 18] },
+];
+{ const r = a => 44 + 6 * Math.sin(2 * a) + 4 * Math.sin(3 * a + 1); // the 2.1.4 loop
+  for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10; RACE_TRACKS[3].pts.push([64 + Math.cos(a) * r(a), 64 + Math.sin(a) * r(a), 0]); } }
+const RACE_PLANETS = RACE_TRACKS.map((t, i) => ({ id: -20 - i, race: true, track: i, name: t.name, tier: 1, boss: false, seed: 4242 + i, radius: 300, pos: new V3(), minerals: [0, 1, 2, 3],
+  theme: Object.assign({}, EARTH.theme, { key: 'race', label: 'Race Planet', top: '#4fc85a', skyTop: '#2f7ae8', skyBot: '#ffe2b8' }, t.theme) }));
+const RACE_G = 10, TRACK_W = 3.6;
+let RACE_TRACK_PICK = 0;
+
+// smooth the control points into road samples every half block
+function trackSamples(pts, closed) {
+  const n = pts.length, out = [], g = k => closed ? pts[(k + n) % n] : pts[Math.max(0, Math.min(n - 1, k))];
+  const cr = (a, b, c, d, t, i) => 0.5 * (2 * b[i] + (-a[i] + c[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t + (-a[i] + 3 * b[i] - 3 * c[i] + d[i]) * t * t * t);
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), m = Math.max(2, Math.round(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 0.5));
+    for (let j = 0; j < m; j++) { const t = j / m; out.push({ x: cr(p0, p1, p2, p3, t, 0), z: cr(p0, p1, p2, p3, t, 1), y: cr(p0, p1, p2, p3, t, 2), tun: !!p1[3], pt: i, t }); }
+  }
+  if (!closed) { const l = pts[n - 1]; out.push({ x: l[0], z: l[1], y: l[2], tun: false, pt: n - 1, t: 0 }); }
+  let c = 0; out.forEach((s, i) => { if (i) c += Math.hypot(s.x - out[i - 1].x, s.z - out[i - 1].z); s.c = c; });
+  return out;
+}
+function buildTrack(i) {
+  const T = RACE_TRACKS[i]; if (T.S) return T;
+  T.S = trackSamples(T.pts, true); const last = T.S[T.S.length - 1], first = T.S[0];
+  T.len = last.c + Math.hypot(first.x - last.x, first.z - last.z);
+  T.S.forEach((s, k) => { const nx = T.S[(k + 1) % T.S.length]; const dx = nx.x - s.x, dz = nx.z - s.z, l = Math.hypot(dx, dz) || 1; s.dx = dx / l; s.dz = dz / l; });
+  T.C = T.cuts.map(c => trackSamples(c, false));
+  return T;
+}
+function curTrack() { return P && P.p.race ? buildTrack(P.p.track) : null; }
+
 function goRacePlanet() {
   if (mode !== 'space' && mode !== 'planet') return;
-  if (P && P.p.race) { hideSheet('pauseBox'); requestLock(); return; }
-  hideSheet('pauseBox');
-  fadeTo(() => { enterPlanet(RACE, new V3(0, 1, 0)); setHelp(); requestLock(); });
+  hideSheet('pauseBox'); openRacePicker();
+}
+function openRacePicker() {
+  const box = $('raceBox'); if (!box) return;
+  box.querySelector('.list').innerHTML = RACE_TRACKS.map((t, i) => {
+    const best = save.raceBests[t.id], here = P && P.p.race && P.p.track === i;
+    return `<div class="rec"><span style="font-size:26px">${t.icon}</span><div class="info"><div class="nm">${t.name}${here ? ' <span class="good">you are here</span>' : ''}</div><div class="ds">${t.desc}</div><div class="cost">${best ? '🏆 Best ' + fmtRace(best) : 'No best time yet'}</div></div><button class="btn" type="button" data-trk="${i}">${here ? 'Restart' : 'Race!'}</button></div>`;
+  }).join('');
+  showSheet('raceBox');
+}
+function raceGo(i) {
+  hideSheet('raceBox'); RACE_TRACK_PICK = i;
+  if (P && P.p.race && P.p.track === i) { raceStart(); requestLock(); return; }
+  fadeTo(() => { enterPlanet(RACE_PLANETS[i], new V3(0, 1, 0)); setHelp(); requestLock(); });
 }
 // genWorld calls this instead of making a normal planet
 function genRaceWorld() {
-  const world = new Uint8Array(W * H * D), hm = new Int16Array(W * D); P.hm = hm;
-  const put = (x, y, z, t) => { if (x >= 0 && z >= 0 && x < W && z < D && y > 0 && y < H) world[idx(x, y, z)] = t; };
-  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-    const dx = x + 0.5 - RACE_C, dz = z + 0.5 - RACE_C, d = Math.hypot(dx, dz), a = Math.atan2(dz, dx), r = raceR(a);
-    const h = RACE_G + Math.round(Math.max(0, d - r - 12) * 0.12 * (1 + Math.sin(a * 5))); hm[x + z * W] = h; // gentle hills outside the track
-    for (let y = 0; y <= h; y++) world[idx(x, y, z)] = y === 0 ? B.CORE : y < h - 3 ? B.ROCK : y < h ? B.SOIL : B.TOP;
-    if (Math.abs(d - r) <= 3.6) {
-      world[idx(x, h, z)] = B.BRICKS; // the track
-      if (dx > 0 && Math.abs(dz) < 1.2) world[idx(x, h, z)] = (x + z) % 2 ? B.GLOW : B.PLANKS; // checkered start line
-      // two jump ramps on the inside half of the track
-      for (const ra of [Math.PI / 2, -Math.PI / 2 + 0.3]) { const k = a - ra; if (d < r && k >= 0 && k < 0.13) for (let s = 1; s <= 1 + Math.floor(k / 0.13 * 3); s++) put(x, h + s, z, B.PLANKS); }
+  const T = buildTrack(P.p.track), world = new Uint8Array(W * H * D), hm = new Int16Array(W * D); P.hm = hm;
+  const N = W * D, mDist = new Float32Array(N).fill(99), mC = new Float32Array(N), dist = new Float32Array(N).fill(99), dY = new Float32Array(N), tDist = new Float32Array(N).fill(99), tY = new Float32Array(N);
+  const lo = new Float32Array(N).fill(1e9), hi = new Float32Array(N).fill(-1e9), cut = new Uint8Array(N).fill(1), tunCol = new Uint8Array(N), ramp = new Uint8Array(N);
+  const rampAt = new Set(T.ramps), w = TRACK_W, R = w + 12;
+  const stamp = (s, isCut) => {
+    const x0 = Math.max(0, Math.floor(s.x - R)), x1 = Math.min(W - 1, Math.ceil(s.x + R)), z0 = Math.max(0, Math.floor(s.z - R)), z1 = Math.min(D - 1, Math.ceil(s.z + R)), ww = isCut ? w - 0.9 : w;
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const k = x + z * W, d = Math.hypot(x + 0.5 - s.x, z + 0.5 - s.z);
+      if (d < dist[k]) { dist[k] = d; dY[k] = s.y; }
+      if (!isCut && d < mDist[k]) { mDist[k] = d; mC[k] = s.c; }
+      if (s.tun && d < tDist[k]) { tDist[k] = d; tY[k] = s.y; }
+      if (d <= ww) {
+        const y = Math.round(s.y); if (y < lo[k]) { lo[k] = y; tunCol[k] = s.tun ? 1 : 0; } if (y > hi[k]) hi[k] = y;
+        if (!isCut) { cut[k] = 0;
+          if (rampAt.has(s.pt) && s.t < 0.25) { const along = (x + 0.5 - s.x) * s.dx + (z + 0.5 - s.z) * s.dz; if (along > -0.5 && along < 4) ramp[k] = Math.max(ramp[k], Math.min(3, 1 + Math.floor(along + 0.5))); } }
+      }
     }
+  };
+  T.S.forEach(s => stamp(s, false)); T.C.forEach(c => c.forEach(s => stamp(s, true)));
+  const rnd = mulberry32(P.p.seed), ph = [rnd() * 6, rnd() * 6, rnd() * 6];
+  P.trackCol = new Int16Array(N).fill(-1);
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
+    const k = x + z * W, d = dist[k];
+    const hills = Math.max(0, d - w - 6) * 0.1 * (1.3 + Math.sin(x * 0.11 + ph[0]) + Math.cos(z * 0.09 + ph[1]) * 0.8);
+    let g = RACE_G + Math.min(9, hills);
+    g = Math.max(g, RACE_G + dY[k] - Math.max(0, d - w) * 0.85);                       // banks under raised road
+    if (tDist[k] < w + 9) g = Math.max(g, RACE_G + tY[k] + 9 - Math.max(0, tDist[k] - w - 2) * 0.9); // mountain over a tunnel
+    g = Math.min(H - 3, Math.round(g));
+    const on = lo[k] < 1e8;
+    if (!on) {
+      for (let y = 0; y <= g; y++) world[idx(x, y, z)] = y === 0 ? B.CORE : y < g - 3 ? B.ROCK : y < g ? B.SOIL : B.TOP;
+      if (tDist[k] <= w + 1.2 && (x + z) % 5 === 0) { const ly = RACE_G + Math.round(tY[k]) + 3; if (ly < g) world[idx(x, ly, z)] = B.GLOW; } // tunnel lights
+      hm[k] = g; continue;
+    }
+    const L = RACE_G + lo[k], Hh = RACE_G + hi[k], bridge = Hh - L >= 5, tun = !!tunCol[k] && g > L + 5;
+    const top = bridge ? Hh : tun ? g : L;
+    for (let y = 0; y <= top; y++) world[idx(x, y, z)] = y === 0 ? B.CORE : B.ROCK;
+    const start = !cut[k] && mC[k] < 1.2, curb = !cut[k] && mDist[k] > w - 0.85;
+    const road = cut[k] ? B.SOIL : start ? ((x + z) % 2 ? B.GLOW : B.PLANKS) : curb ? ((Math.floor(x / 2) + Math.floor(z / 2)) % 2 ? (T.glow ? B.GLOW : B.PLANKS) : B.BRICKS) : B.BRICKS;
+    world[idx(x, L, z)] = road;
+    if (bridge || tun) for (let y = L + 1; y <= L + 5; y++) world[idx(x, y, z)] = B.AIR; // room to drive under / through
+    if (bridge) world[idx(x, Hh, z)] = B.BRICKS;
+    if (ramp[k] && !bridge && !tun) for (let y = L + 1; y <= L + ramp[k]; y++) world[idx(x, y, z)] = B.PLANKS;
+    P.trackCol[k] = L; hm[k] = top;
   }
-  // glowing lamp posts around the outside of the track
-  for (let a = 0; a < Math.PI * 2; a += 0.28) { const r = raceR(a) + 5.5, x = Math.floor(RACE_C + Math.cos(a) * r), z = Math.floor(RACE_C + Math.sin(a) * r); if (x < 1 || z < 1 || x >= W - 1 || z >= D - 1) continue; const h = hm[x + z * W]; for (let y = h + 1; y <= h + 3; y++) put(x, y, z, B.PLANKS); put(x, h + 4, z, B.GLOW); }
-  // landing pad in the middle
-  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) put(RACE_C + dx, RACE_G, RACE_C + dz, B.BRICKS);
-  P.world = world; P.spawn = { x: RACE_C + 0.5, y: RACE_G + 1, z: RACE_C + 0.5 }; P.vc = { x: -999, y: 0, z: -999 }; P.liq = null;
+  const s0 = T.S[(T.S.length - 14) % T.S.length];
+  P.world = world; P.spawn = { x: s0.x, y: RACE_G + Math.round(s0.y) + 1, z: s0.z }; P.vc = { x: -999, y: 0, z: -999 }; P.liq = null;
+  P.padsFixed = T.pads.map(pi => { const s = T.S.find(q => q.pt === pi && q.t >= 0.5) || T.S[0]; return [Math.floor(s.x), Math.floor(s.z)]; });
 }
 function raceStart() { // put you in a kart just behind the start line, facing the right way
-  const a = -0.09, r = raceR(a), x = RACE_C + Math.cos(a) * r, z = RACE_C + Math.sin(a) * r;
-  PL.pos.set(x, RACE_G + 1.05, z); PL.vel.set(0, 0, 0); PL.yaw = Math.PI; PL.pitch = -0.15;
-  P.race = { lap: 0, t: 0, run: false, sec: 0, cps: new Set(), wrongT: 0 };
-  KART.on = true; KART.v = 0; PL.third = true;
-  banner('🏁 Race Planet', `Drive through the checkered line to start the clock. ${RACE_LAPS} laps! ${save.raceBest ? 'Your best: ' + fmtRace(save.raceBest) : ''}`, 4200);
+  const T = curTrack(), s = T.S[T.S.length - 12];
+  PL.pos.set(s.x, RACE_G + Math.round(s.y) + 1.05, s.z); PL.vel.set(0, 0, 0); PL.yaw = Math.atan2(-s.dx, -s.dz); PL.pitch = -0.15;
+  P.race = { lap: 0, t: 0, run: false, sec: 7, cps: new Set(), wrongT: 0, i: T.S.length - 12 };
+  KART.on = true; KART.v = 0; PL.third = true; padsBuild();
+  const best = save.raceBests[RACE_TRACKS[P.p.track].id];
+  banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${RACE_LAPS} laps! ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
 }
 const fmtRace = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+// which road sample are you nearest? (looks near the last one first, so bridges and crossings don't confuse it)
+function trackNearest(T, R) {
+  const S = T.S, n = S.length, py = PL.pos.y - RACE_G - 1; let bi = -1, bd = 1e9;
+  const test = i => { const s = S[(i + n) % n], d = Math.hypot(PL.pos.x - s.x, PL.pos.z - s.z) + Math.abs(py - s.y) * 2; if (d < bd) { bd = d; bi = (i + n) % n; } };
+  for (let i = R.i - 50; i <= R.i + 50; i++) test(i);
+  if (bd > TRACK_W + 2) { for (let i = 0; i < n; i++) test(i); }
+  return bd <= TRACK_W + 2 ? bi : -1;
+}
+const RACE_SECS = 8;
 function raceTick(dt) {
-  const R = P.race; if (!R) return;
-  const dx = PL.pos.x - RACE_C, dz = PL.pos.z - RACE_C, a = Math.atan2(dz, dx), onTrack = Math.abs(Math.hypot(dx, dz) - raceR(a)) < 7;
-  const sec = Math.floor(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 2)); // 4 quarters, 0 starts at the start line
+  const R = P.race; if (!R) return; const T = curTrack();
   if (R.run) R.t += dt;
-  if (onTrack && sec !== R.sec) {
-    const fwd = sec === (R.sec + 1) % 4;
-    if (fwd && sec === 0) { // crossed the start line
-      if (!R.run) { R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); banner('GO!', `Lap 1 of ${RACE_LAPS}`, 1200); }
-      else if (R.cps.size >= 3) {
-        if (R.lap >= RACE_LAPS) {
-          const t = R.t, best = !save.raceBest || t < save.raceBest; if (best) { save.raceBest = t; writeSave(); }
-          SFX.win(); banner(best ? '🏆 NEW BEST TIME!' : '🏁 Finish!', `${fmtRace(t)}${best ? '' : ' · best ' + fmtRace(save.raceBest)}. Drive through the line again to race again!`, 5000);
-          R.run = false; R.lap = 0;
-        } else { R.lap++; SFX.orb(); banner(R.lap === RACE_LAPS ? 'Final lap!' : `Lap ${R.lap} of ${RACE_LAPS}`, fmtRace(R.t), 1300); }
-      }
-      R.cps.clear();
-    } else if (fwd) R.cps.add(sec);
-    else if (nowT - R.wrongT > 3 && R.run) { R.wrongT = nowT; toast('Wrong way! Turn around!', 'bad'); }
-    R.sec = sec;
+  const i = trackNearest(T, R);
+  if (i >= 0) {
+    R.i = i; const sec = Math.floor(T.S[i].c / T.len * RACE_SECS);
+    if (sec !== R.sec) {
+      const ahead = (sec - R.sec + RACE_SECS) % RACE_SECS;
+      if (ahead >= 1 && ahead <= 3) { // forward (shortcuts can skip a sector or two)
+        if (sec === 0 || (R.sec > sec)) { // crossed the start line
+          if (!R.run) { R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); banner('GO!', `Lap 1 of ${RACE_LAPS}`, 1200); }
+          else if (R.cps.size >= RACE_SECS - 4) {
+            if (R.lap >= RACE_LAPS) {
+              const id = RACE_TRACKS[P.p.track].id, t = R.t, old = save.raceBests[id], best = !old || t < old; if (best) { save.raceBests[id] = t; writeSave(); }
+              SFX.win(); banner(best ? '🏆 NEW BEST TIME!' : '🏁 Finish!', `${fmtRace(t)}${best ? '' : ' · best ' + fmtRace(old)}. Drive through the line again to race again!`, 5000);
+              R.run = false; R.lap = 0;
+            } else { R.lap++; SFX.orb(); banner(R.lap === RACE_LAPS ? 'Final lap!' : `Lap ${R.lap} of ${RACE_LAPS}`, fmtRace(R.t), 1300); }
+          }
+          R.cps.clear(); if (sec !== 0) R.cps.add(sec);
+        } else R.cps.add(sec);
+      } else if (ahead >= RACE_SECS - 2 && R.run && nowT - R.wrongT > 3) { R.wrongT = nowT; toast('Wrong way! Turn around!', 'bad'); }
+      R.sec = sec;
+    }
   }
-  const hud = $('raceHud');
-  hud.innerHTML = R.run ? `🏁 Lap <b>${R.lap}/${RACE_LAPS}</b> · <b>${fmtRace(R.t)}</b>${save.raceBest ? ` · best ${fmtRace(save.raceBest)}` : ''}` : `🏁 Drive through the checkered line to start${save.raceBest ? ` · best ${fmtRace(save.raceBest)}` : ''}`;
+  const best = save.raceBests[RACE_TRACKS[P.p.track].id];
+  $('raceHud').innerHTML = (R.run ? `🏁 Lap <b>${R.lap}/${RACE_LAPS}</b> · <b>${fmtRace(R.t)}</b>` : `🏁 Drive through the checkered line to start`) + (best ? ` · best ${fmtRace(best)}` : '');
+}
+
+/* ---------- jump pads: built into the tracks, launch karts only ---------- */
+function padMesh() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 2.2), stdMat('#1d2a44', { metalness: 0.5, roughness: 0.4 })); base.position.y = 0.07; g.add(base);
+  const glow = stdMat('#3ee8ff', { emissive: '#3ee8ff', emissiveIntensity: 1.6 });
+  for (let i = 0; i < 2; i++) { // two arrows
+    const s = new THREE.Shape(); s.moveTo(-0.7, -0.15); s.lineTo(0, 0.45); s.lineTo(0.7, -0.15); s.lineTo(0.7, -0.45); s.lineTo(0, 0.15); s.lineTo(-0.7, -0.45); s.closePath();
+    const a = new THREE.Mesh(new THREE.ShapeGeometry(s), glow); a.rotation.x = -Math.PI / 2; a.position.set(0, 0.15, -0.35 + i * 0.7); g.add(a);
+  }
+  const ring = glowSprite('#3ee8ff', 3.2, 0.35); ring.position.y = 0.4; g.add(ring);
+  return g;
+}
+function padY(x, z) { const k = x + z * W; return P.trackCol && P.trackCol[k] >= 0 ? P.trackCol[k] + 1 : -1; }
+function padsAll() { // [x, z, ownerKey]
+  const out = []; if (!P || !P.p.race) return out;
+  (P.padsFixed || []).forEach(p => out.push([p[0], p[1], 'fixed']));
+  return out;
+}
+function padsBuild() {
+  if (!P) return; if (!P.padG) { P.padG = new THREE.Group(); P.scene.add(P.padG); P.padKey = ''; }
+  const list = padsAll().filter(p => padY(p[0], p[1]) >= 0), key = list.map(p => p.join(',')).join('|');
+  if (key === P.padKey) return; P.padKey = key; P.pads = list;
+  while (P.padG.children.length) P.padG.remove(P.padG.children[0]);
+  for (const p of list) { const m = padMesh(); m.position.set(p[0] + 0.5, padY(p[0], p[1]), p[1] + 0.5); const T = curTrack(); if (T) { let bd = 1e9, s0 = T.S[0]; for (const s of T.S) { const d = Math.hypot(s.x - p[0] - 0.5, s.z - p[1] - 0.5); if (d < bd) { bd = d; s0 = s; } } m.rotation.y = Math.atan2(s0.dx, s0.dz); } P.padG.add(m); }
+}
+function padsTick() {
+  if (!P || !P.p.race) return; padsBuild(); if (!P.pads) return;
+  if (P.padG) P.padG.children.forEach((m, i) => { const r = m.children[3]; if (r) r.material.opacity = 0.25 + 0.15 * Math.sin(nowT * 6 + i); });
+  if (!KART.on || nowT - (KART.padT || 0) < 0.6) return;
+  for (const p of P.pads) {
+    const y = padY(p[0], p[1]);
+    if (Math.abs(PL.pos.x - p[0] - 0.5) < 1.3 && Math.abs(PL.pos.z - p[1] - 0.5) < 1.3 && PL.pos.y - y < 1.3 && PL.pos.y - y > -0.6) {
+      KART.padT = nowT; PL.vel.y = 13; PL.onGround = false; KART.v = Math.min(26, Math.max(KART.v, 16) + 5); SFX.jump ? SFX.jump() : SFX.rune(); banner('', '🚀 BOING!', 600); break;
+    }
+  }
 }
 
 /* ---------- every frame ---------- */
 function kartTick(dt) {
   if (mode !== 'planet' || !P) { KART.on = false; KART.P = null; return; }
   if (KART.P !== P) { KART.P = P; KART.on = false; KART.v = 0; if (P.p.race) raceStart(); }
-  $('raceHud').hidden = !P.p.race; if (P.p.race) raceTick(dt);
+  $('raceHud').hidden = !P.p.race; if (P.p.race) { raceTick(dt); padsTick(); }
   if (PL.model) { applyKart(PL.model, KART.on ? kartColIdx() : -1); spinKart(PL.model, KART.v, dt); }
   toolModel.g.visible = !KART.on;
   for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt - 1); spinKart(r.g, r.st.mv || 0, dt); }

@@ -124,6 +124,24 @@ function warTrackTick(calm, drop) {
   if (target > 0 && e.paused) e.play().catch(() => {});
   if (WAR_TRACK.vol === 0 && !e.paused) e.pause();
 }
+/* "Hyperspin" by Waterflame (non-commercial game use allowed, ~133.7 BPM). music/hyperspin.mp3 is just its big beat drop,
+   looped 72 bars, for go-kart racing (2.1.5). */
+const RACE_TRACK = { el: null, ok: true, vol: 0, DROP: 0.85, DROP_END: 0.85 + 72 * 60 / 133.67 * 4 };
+function raceMusicOn() { return typeof mode !== 'undefined' && mode === 'planet' && !!P && !!P.p && !!P.p.race; }
+function raceTrackTick(on) {
+  if (!RACE_TRACK.el && RACE_TRACK.ok && on) {
+    try { const e = RACE_TRACK.el = new Audio('music/hyperspin.mp3'); e.volume = 0; e.preload = 'auto'; e.addEventListener('error', () => { RACE_TRACK.ok = false; }); } catch (e) { RACE_TRACK.ok = false; }
+  }
+  const e = RACE_TRACK.el; if (!RACE_TRACK.ok || !e) return false;
+  if (!e.paused && (e.currentTime >= RACE_TRACK.DROP_END || e.ended)) { try { e.currentTime = RACE_TRACK.DROP + Math.max(0, Math.min(0.1, e.currentTime - RACE_TRACK.DROP_END)); } catch (x) {} }
+  const target = AU.musicOn && on ? 0.55 : 0;
+  if (target > 0 && RACE_TRACK.vol === 0) { try { e.currentTime = RACE_TRACK.DROP; } catch (x) {} }
+  RACE_TRACK.vol += (target - RACE_TRACK.vol) * 0.08; if (Math.abs(target - RACE_TRACK.vol) < 0.003) RACE_TRACK.vol = target;
+  e.volume = Math.max(0, Math.min(1, RACE_TRACK.vol));
+  if (target > 0 && e.paused) e.play().catch(() => {});
+  if (RACE_TRACK.vol === 0 && !e.paused) e.pause();
+  return on && RACE_TRACK.ok;
+}
 function onAuroraPlanet() { return typeof mode !== 'undefined' && mode === 'planet' && P && P.p && P.p.theme && P.p.theme.key === 'aurora'; }
 function trackTick(lvl) {
   if (!TRACK.el && TRACK.ok) {
@@ -141,8 +159,9 @@ function trackTick(lvl) {
   }
   const inShip = typeof mode !== 'undefined' && mode === 'space' && !fight;
   spaceTrackTick(inShip);
-  const tide = themeTracksTick(fight);
-  const warDrop = lvl >= 3 && WAR_TRACK.ok, warCalm = !fight && onAuroraPlanet() && WAR_TRACK.ok;
+  const racing = raceTrackTick(!fight && raceMusicOn());
+  const tide = themeTracksTick(fight || racing) || racing;
+  const warDrop = lvl >= 3 && WAR_TRACK.ok, warCalm = !fight && !racing && onAuroraPlanet() && WAR_TRACK.ok;
   warTrackTick(warCalm, warDrop);
   const target = AU.musicOn && !inShip && !tide && !warDrop && !warCalm ? (fight ? 0.62 : 0.5) : 0;
   TRACK.vol += (target - TRACK.vol) * 0.06; if (Math.abs(target - TRACK.vol) < 0.003) TRACK.vol = target;

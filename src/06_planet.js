@@ -342,7 +342,7 @@ const ICON_KIND = { [B.TOP]: 'grass', [B.SOIL]: 'dirt', [B.ROCK]: 'rock', [B.WOO
 function blockIcon(t) { return drawIcon(ICON_KIND[t] || 'rock', blockSwatch(t)); }
 function blockSwatch(t) {
   const th = P ? P.p.theme : THEMES[0];
-  return { [B.TOP]: th.top, [B.SOIL]: th.soil, [B.ROCK]: th.rock, [B.WOOD]: th.wood, [B.CAP]: th.cap, [B.PLANKS]: shade(th.wood === '#fff4f8' ? '#e8b48a' : th.wood, 1.5), [B.BRICKS]: shade(th.rock, 1.4), [B.GLASS]: '#bfe9ff', [B.GLOW]: '#ffe680' }[t] || '#888';
+  return { [B.TOP]: th.top, [B.SOIL]: th.soil, [B.ROCK]: th.rock, [B.WOOD]: th.wood, [B.CAP]: th.cap, [B.PLANKS]: shade(th.wood === '#fff4f8' ? '#e8b48a' : th.wood, 1.5), [B.BRICKS]: th.road || shade(th.rock, 1.4), [B.GLASS]: '#bfe9ff', [B.GLOW]: '#ffe680' }[t] || '#888';
 }
 
 const _m4 = new THREE.Matrix4(), _col = new THREE.Color();
@@ -396,7 +396,7 @@ function densityAt(x, y, z) {
 function pieceColor(t) {
   const th = P.p.theme;
   if (t === B.PLANKS) return { c: th.wood === '#fff4f8' ? '#e8b48a' : shade(th.wood, 1.6), glow: 0 };
-  if (t === B.BRICKS) return { c: shade(th.rock, 1.8), glow: 0.05 };
+  if (t === B.BRICKS) return { c: th.road || shade(th.rock, 1.8), glow: 0.05 };
   if (t === B.GLOW) return { c: '#ffe680', glow: 1.0 };
   return { c: '#bfe9ff', glow: 0.1 };
 }
@@ -565,9 +565,9 @@ function enterPlanet(p, landNormal) {
   sun.castShadow = !LITE.on; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 220 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target); P.sun = sun;
   const sunS = glowSprite('#fff3c0', 90, 0.9); sunS.position.set(W / 2 + 300, 260, D / 2 + 190); sunS.material.fog = false; scene.add(sunS);
-  const moonCol = PLANETS[(p.id + 3) % PLANETS.length].theme.ramp[2];
+  const moonCol = PLANETS[(((p.id + 3) % PLANETS.length) + PLANETS.length) % PLANETS.length].theme.ramp[2];
   const moon = new THREE.Mesh(new THREE.SphereGeometry(55, 32, 20), new THREE.MeshBasicMaterial({ color: moonCol, fog: false })); moon.position.set(W / 2 - 260, 170, D / 2 - 330); scene.add(moon);
-  if (['lava', 'crystal', 'toxic', 'storm', 'shadow', 'neon', 'aurora'].includes(th.key)) { // stars in dark skies
+  if (th.stars || ['lava', 'crystal', 'toxic', 'storm', 'shadow', 'neon', 'aurora'].includes(th.key)) { // stars in dark skies
     const N = 600, pos = new Float32Array(N * 3), r = mulberry32(p.seed); for (let i = 0; i < N; i++) { const u = r() * 0.9 + 0.1, a = r() * 6.283, s2 = Math.sqrt(1 - u * u); pos.set([s2 * Math.cos(a) * 500 + W / 2, u * 500, s2 * Math.sin(a) * 500 + D / 2], i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xffffff, fog: false })));
   }
@@ -953,7 +953,7 @@ function updatePlanet(dt, time) {
   else if (P.npcs && nearestNpc()) { const n = nearestNpc(); setPrompt(`Press <kbd>E</kbd> to talk to ${escapeHtml(n.d.role === 'citizen' ? 'this citizen' : n.d.name)}`); }
   else if (P.hq && Math.hypot(PL.pos.x - P.hq.x, PL.pos.z - P.hq.z) < 9) setPrompt('Space Inc. HQ, where it all began. The launch pad is right outside!');
   else if (wolfPrompt()) setPrompt(wolfPrompt());
-  else if (underground()) setPrompt('Lost in a cave? Press <kbd>U</kbd> to climb up to the surface');
+  else if (underground() && !P.p.race) setPrompt('Lost in a cave? Press <kbd>U</kbd> to climb up to the surface');
   else if (P.boss && !P.boss.dead && !P.boss.awake && Math.hypot(PL.pos.x - P.vc.x, PL.pos.z - P.vc.z) < 34) setPrompt('A village is trapped! Defeat the boss to free it.');
   else setPrompt('');
   $('lockHint').hidden = locked || lockFailed || uiOpen();
