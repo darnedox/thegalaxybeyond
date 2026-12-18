@@ -204,8 +204,8 @@ function renderLog() {
 function openLog() { renderLog(); showSheet('logBox'); }
 
 /* 2.0 celebration splash */
-function showWhatsNew() { if (save.seen20) return; $('newBox').hidden = false; }
-function closeWhatsNew() { $('newBox').hidden = true; save.seen20 = true; writeSave(); }
+function showWhatsNew() { if (save.seen21) return; $('newBox').hidden = false; }
+function closeWhatsNew() { $('newBox').hidden = true; save.seen20 = save.seen21 = true; writeSave(); }
 
 addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;

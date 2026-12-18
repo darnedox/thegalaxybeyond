@@ -38,6 +38,8 @@ function initTouch() {
       <button data-tap="KeyB" data-p="1">B<small>Build</small></button>
       <button data-tap="KeyM">M<small>Map</small></button>
       <button data-tap="KeyJ">J<small>Log</small></button>
+      <button data-tap="KeyK">K<small>Shop</small></button>
+      <button data-tap="KeyG" data-p="1">💣<small>Bomb</small></button>
       <button data-tap="KeyV">V<small>View</small></button>
       <button data-tap="KeyU" data-p="1">U<small>Climb</small></button>
       <button data-tap="KeyT" id="tChat" hidden>💬<small>Chat</small></button>

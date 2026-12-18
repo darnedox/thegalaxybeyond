@@ -178,6 +178,11 @@ input{font-family:var(--ui)}
 .rec .ds{font-size:12px;color:var(--dim)}
 .rec .cost{font-size:12px;color:var(--sun)}
 .rec.cant .cost{color:#ff9fb2}
+.bits{font-weight:700;color:#ffe680;background:rgba(255,214,90,.12);border:1px solid rgba(255,214,90,.35);border-radius:999px;padding:4px 12px}
+.outfits{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:6px}
+.outfit{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px}
+.outfit.on{border-color:var(--sun)}
+#bombChip{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;font:700 13px "Chakra Petch",system-ui,sans-serif;color:#fff;background:rgba(10,8,30,.6);border:1px solid var(--line);padding:3px 10px;border-radius:999px;pointer-events:none}
 .gearcard{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border-radius:9px;padding:8px 10px}
 .gearcard .ic{width:34px;height:34px;border-radius:7px;flex:none}
 .dur{height:5px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px;width:120px}
@@ -276,7 +281,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.0.2</div>
+<div id="verTag">Update 2.1</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -284,6 +289,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
       <span class="lbl">Villages saved</span><b id="stSaved">0</b>
       <span class="lbl">Helpers</span><b id="stHelpers">0</b>
       <span class="lbl">Enchant orbs</span><b id="stOrbs">0</b>
+      <span class="lbl">Star Bits</span><b id="stBits">0</b>
       <span class="lbl">Minerals found</span><b id="stMinerals">0/200</b>
       <span class="lbl">Planets explored</span><b id="stVisited">0</b>
       <span class="lbl">Solar systems done</span><b id="stSystems">0/8</b>
@@ -292,6 +298,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <div id="hudButtons">
       <button class="btn ghost small" id="bMusic" type="button">Music: on</button>
       <button class="btn ghost small" id="bBag" type="button">Bag (I)</button>
+      <button class="btn ghost small" id="bShop" type="button">Shop (K)</button>
       <button class="btn ghost small" id="bMenu" type="button">Menu (Esc)</button>
     </div>
   </div>
@@ -356,7 +363,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.0 · The Big One</div>
+  <div id="verBig">Update 2.1 · Star Bits &amp; Pets</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -449,7 +456,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.0.2</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1</span></header>
     <div class="cardbody">
       <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
       <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
@@ -478,16 +485,31 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
   </div>
 </div>
 
+<div id="shopBox" class="sheet" hidden>
+  <div class="box" style="width:min(760px,100%)">
+    <header>
+      <h3>Star Bits Shop</h3><span id="shopBits"></span>
+      <div class="tabs">
+        <button class="tab on" data-tab="trade" type="button">Trade minerals</button>
+        <button class="tab" data-tab="style" type="button">Bombs &amp; style</button>
+        <button class="tab" data-tab="pets" type="button">Pets</button>
+      </div>
+      <button class="btn ghost small" id="shopClose" type="button">Close (K)</button>
+    </header>
+    <div class="cardbody" id="shopBody" style="overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+  </div>
+</div>
+
 <div id="newBox" class="sheet" hidden>
   <div class="box" style="width:min(600px,100%)">
-    <div class="newHero"><div class="newBig">2.0</div><div class="newSub">The Big One is here!</div></div>
+    <div class="newHero"><div class="newBig">2.1</div><div class="newSub">Star Bits &amp; Pets!</div></div>
     <div class="cardbody" style="overflow:auto">
-      <div class="newItem"><span>🎮</span><div><b>Pick your difficulty</b><br>Apprentice, Explorer or Stuntman. Change it any time in the pause menu.</div></div>
-      <div class="newItem"><span>👑</span><div><b>Bosses go easier on you</b><br>Lose to the same boss 5 times and it gets weaker.</div></div>
-      <div class="newItem"><span>✨</span><div><b>Reward Multiplier</b><br>Beat bosses on Stuntman to earn x2 mining for 5 minutes. Press X on a planet.</div></div>
-      <div class="newItem"><span>☄️</span><div><b>Asteroid treasure</b><br>Glowing crystals hide inside asteroid belts. Dodge the rocks to grab rare minerals and orbs!</div></div>
-      <div class="newItem"><span>📖</span><div><b>Mission Log</b><br>Press J to see your next goal, time played, knock-outs and bosses beaten.</div></div>
-      <div class="sub">Old saves are safe and start on Explorer.</div>
+      <div class="newItem"><span>✦</span><div><b>Star Bits</b><br>Trade your minerals for Star Bits in the new shop. Press K anywhere.</div></div>
+      <div class="newItem"><span>💣</span><div><b>Bombs</b><br>Buy bombs and press G on a planet. BOOM! Craters, and monsters get blasted.</div></div>
+      <div class="newItem"><span>🎩</span><div><b>Hats and big heads</b><br>Six hats and a HUGE head. Your friends see them in a lobby.</div></div>
+      <div class="newItem"><span>🐶</span><div><b>Pets: Dog, Cat, Bunny and Snake</b><br>They follow you on planets. In space they ride in a bubble dome, and the snake wraps around your rocket!</div></div>
+      <div class="newItem"><span>🎄</span><div><b>Holiday outfits</b><br>Halloween, Christmas and Easter outfits for your pets. Only for sale during that holiday's month!</div></div>
+      <div class="sub">Old saves are safe. Your minerals are ready to trade!</div>
       <div class="row" style="justify-content:flex-end"><button class="btn" id="newClose" type="button">Let's go! (Enter)</button></div>
     </div>
   </div>

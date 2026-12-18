@@ -178,6 +178,11 @@ input{font-family:var(--ui)}
 .rec .ds{font-size:12px;color:var(--dim)}
 .rec .cost{font-size:12px;color:var(--sun)}
 .rec.cant .cost{color:#ff9fb2}
+.bits{font-weight:700;color:#ffe680;background:rgba(255,214,90,.12);border:1px solid rgba(255,214,90,.35);border-radius:999px;padding:4px 12px}
+.outfits{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:6px}
+.outfit{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px}
+.outfit.on{border-color:var(--sun)}
+#bombChip{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;font:700 13px "Chakra Petch",system-ui,sans-serif;color:#fff;background:rgba(10,8,30,.6);border:1px solid var(--line);padding:3px 10px;border-radius:999px;pointer-events:none}
 .gearcard{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border-radius:9px;padding:8px 10px}
 .gearcard .ic{width:34px;height:34px;border-radius:7px;flex:none}
 .dur{height:5px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:4px;width:120px}
@@ -276,7 +281,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.0.2</div>
+<div id="verTag">Update 2.1</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -284,6 +289,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
       <span class="lbl">Villages saved</span><b id="stSaved">0</b>
       <span class="lbl">Helpers</span><b id="stHelpers">0</b>
       <span class="lbl">Enchant orbs</span><b id="stOrbs">0</b>
+      <span class="lbl">Star Bits</span><b id="stBits">0</b>
       <span class="lbl">Minerals found</span><b id="stMinerals">0/200</b>
       <span class="lbl">Planets explored</span><b id="stVisited">0</b>
       <span class="lbl">Solar systems done</span><b id="stSystems">0/8</b>
@@ -292,6 +298,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <div id="hudButtons">
       <button class="btn ghost small" id="bMusic" type="button">Music: on</button>
       <button class="btn ghost small" id="bBag" type="button">Bag (I)</button>
+      <button class="btn ghost small" id="bShop" type="button">Shop (K)</button>
       <button class="btn ghost small" id="bMenu" type="button">Menu (Esc)</button>
     </div>
   </div>
@@ -356,7 +363,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.0 · The Big One</div>
+  <div id="verBig">Update 2.1 · Star Bits &amp; Pets</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -449,7 +456,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.0.2</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1</span></header>
     <div class="cardbody">
       <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
       <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
@@ -478,16 +485,31 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
   </div>
 </div>
 
+<div id="shopBox" class="sheet" hidden>
+  <div class="box" style="width:min(760px,100%)">
+    <header>
+      <h3>Star Bits Shop</h3><span id="shopBits"></span>
+      <div class="tabs">
+        <button class="tab on" data-tab="trade" type="button">Trade minerals</button>
+        <button class="tab" data-tab="style" type="button">Bombs &amp; style</button>
+        <button class="tab" data-tab="pets" type="button">Pets</button>
+      </div>
+      <button class="btn ghost small" id="shopClose" type="button">Close (K)</button>
+    </header>
+    <div class="cardbody" id="shopBody" style="overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+  </div>
+</div>
+
 <div id="newBox" class="sheet" hidden>
   <div class="box" style="width:min(600px,100%)">
-    <div class="newHero"><div class="newBig">2.0</div><div class="newSub">The Big One is here!</div></div>
+    <div class="newHero"><div class="newBig">2.1</div><div class="newSub">Star Bits &amp; Pets!</div></div>
     <div class="cardbody" style="overflow:auto">
-      <div class="newItem"><span>🎮</span><div><b>Pick your difficulty</b><br>Apprentice, Explorer or Stuntman. Change it any time in the pause menu.</div></div>
-      <div class="newItem"><span>👑</span><div><b>Bosses go easier on you</b><br>Lose to the same boss 5 times and it gets weaker.</div></div>
-      <div class="newItem"><span>✨</span><div><b>Reward Multiplier</b><br>Beat bosses on Stuntman to earn x2 mining for 5 minutes. Press X on a planet.</div></div>
-      <div class="newItem"><span>☄️</span><div><b>Asteroid treasure</b><br>Glowing crystals hide inside asteroid belts. Dodge the rocks to grab rare minerals and orbs!</div></div>
-      <div class="newItem"><span>📖</span><div><b>Mission Log</b><br>Press J to see your next goal, time played, knock-outs and bosses beaten.</div></div>
-      <div class="sub">Old saves are safe and start on Explorer.</div>
+      <div class="newItem"><span>✦</span><div><b>Star Bits</b><br>Trade your minerals for Star Bits in the new shop. Press K anywhere.</div></div>
+      <div class="newItem"><span>💣</span><div><b>Bombs</b><br>Buy bombs and press G on a planet. BOOM! Craters, and monsters get blasted.</div></div>
+      <div class="newItem"><span>🎩</span><div><b>Hats and big heads</b><br>Six hats and a HUGE head. Your friends see them in a lobby.</div></div>
+      <div class="newItem"><span>🐶</span><div><b>Pets: Dog, Cat, Bunny and Snake</b><br>They follow you on planets. In space they ride in a bubble dome, and the snake wraps around your rocket!</div></div>
+      <div class="newItem"><span>🎄</span><div><b>Holiday outfits</b><br>Halloween, Christmas and Easter outfits for your pets. Only for sale during that holiday's month!</div></div>
+      <div class="sub">Old saves are safe. Your minerals are ready to trade!</div>
       <div class="row" style="justify-content:flex-end"><button class="btn" id="newClose" type="button">Let's go! (Enter)</button></div>
     </div>
   </div>
@@ -5793,8 +5815,8 @@ function renderLog() {
 function openLog() { renderLog(); showSheet('logBox'); }
 
 /* 2.0 celebration splash */
-function showWhatsNew() { if (save.seen20) return; $('newBox').hidden = false; }
-function closeWhatsNew() { $('newBox').hidden = true; save.seen20 = true; writeSave(); }
+function showWhatsNew() { if (save.seen21) return; $('newBox').hidden = false; }
+function closeWhatsNew() { $('newBox').hidden = true; save.seen20 = save.seen21 = true; writeSave(); }
 
 addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
@@ -5803,6 +5825,418 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyJ') { e.stopImmediatePropagation(); if (!$('logBox').hidden) { hideSheet('logBox'); requestLock(); } else if (!uiOpen()) openLog(); }
   if (e.code === 'KeyX' && !uiOpen() && !CHAT.open) { e.stopImmediatePropagation(); if (mode === 'planet') useRmult(); else toast('Land on a planet first. The Reward Multiplier timer only runs on planets.'); }
 }, true);
+/* ================= 2.1: STAR BITS, THE SHOP, BOMBS, HATS AND BIG HEADS =================
+   David + David Jr's design (2026-12-18):
+   - Star Bits are the new money. You get them by trading minerals (rarer minerals give more).
+   - The Star Bits Shop (K, anywhere) sells bombs, hats, a big head, and 4 pets (see 07h_pets.js).
+   - Bombs (G on a planet) dig a crater and hurt monsters and bosses. They can't break a friend's
+     build unless you both have PvP on.
+   - Friends in a lobby see your hat and big head.
+   Save fields (old saves get defaults in shopInit): bits, bombs, hats [ids owned], hat (worn id or ''),
+   bigOwned, bigOn, pets {kind: {on, o (outfit worn), outs [outfits owned]}}, seen21. */
+const HATS = [
+  { id: 'party', name: 'Party hat', price: 60, icon: '🥳' },
+  { id: 'cowboy', name: 'Cowboy hat', price: 90, icon: '🤠' },
+  { id: 'top', name: 'Top hat', price: 120, icon: '🎩' },
+  { id: 'wizard', name: 'Wizard hat', price: 150, icon: '🧙' },
+  { id: 'propeller', name: 'Propeller cap', price: 180, icon: '🚁' },
+  { id: 'crown', name: 'Royal crown', price: 300, icon: '👑' },
+];
+const BIG_HEAD_PRICE = 200;
+const BOMB_PACKS = [{ n: 3, price: 30 }, { n: 10, price: 90 }];
+const mineralBits = id => 1 + MINERALS[id].tier * 2; // tier 1 = 3 Star Bits ... tier 10 = 21
+let shopTab = 'trade';
+
+function shopInit() {
+  if (!SHEETS.includes('shopBox')) SHEETS.push('shopBox');
+  save.bits = Math.max(0, save.bits | 0); save.bombs = Math.max(0, save.bombs | 0);
+  if (!Array.isArray(save.hats)) save.hats = [];
+  if (typeof save.hat !== 'string' || !save.hats.includes(save.hat)) save.hat = '';
+  save.bigOwned = !!save.bigOwned; save.bigOn = save.bigOwned && !!save.bigOn;
+  if (!save.pets || typeof save.pets !== 'object') save.pets = {};
+  const chip = document.createElement('div'); chip.id = 'bombChip'; chip.hidden = true; $('planetHud').appendChild(chip);
+  $('shopClose').addEventListener('click', () => { hideSheet('shopBox'); requestLock(); });
+  document.querySelectorAll('#shopBox .tab').forEach(t => t.addEventListener('click', () => { shopTab = t.dataset.tab; renderShop(); }));
+  $('shopBody').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) shopAction(b.dataset.act); });
+  $('bShop').addEventListener('click', () => { if ((mode === 'space' || mode === 'planet') && !uiOpen()) openShop(); });
+}
+function openShop(tab) { if (tab) shopTab = tab; renderShop(); showSheet('shopBox'); }
+function bitsHtml() { return `<span class="bits">✦ ${save.bits} Star Bits</span>`; }
+function renderShop() {
+  document.querySelectorAll('#shopBox .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === shopTab));
+  $('shopBits').innerHTML = bitsHtml();
+  const B_ = $('shopBody');
+  if (shopTab === 'trade') {
+    const ms = ownedMinerals();
+    B_.innerHTML = `<div class="sub">Trade your minerals for Star Bits. Rarer minerals (higher tier) are worth more. Keep some for crafting gear!</div>
+      ${ms.map(id => { const m = MINERALS[id], n = save.minerals[id], v = mineralBits(id);
+        return `<div class="rec"><span class="dot" style="width:16px;height:16px;border-radius:4px;background:${drawIcon('gem', m.hex)}"></span><div class="info"><div class="nm">${escapeHtml(m.name)} <span class="sub">tier ${m.tier} · you have ${n}</span></div><div class="cost">1 → ✦ ${v}</div></div>${btn(`sell:${id}:1`, `Trade 1`, n >= 1)}${btn(`sell:${id}:10`, `Trade 10`, n >= 10)}${btn(`sell:${id}:all`, `All (✦ ${n * v})`, n >= 1)}</div>`; }).join('') || '<div class="empty">No minerals yet. Dig glowing ore out of the caves!</div>'}`;
+  } else if (shopTab === 'style') {
+    const worn = save.hat;
+    B_.innerHTML = `<h4>Bombs</h4><div class="sub">Press <kbd>G</kbd> on a planet to throw one. Boom! Digs a crater and hurts monsters and bosses. You have <b>${save.bombs}</b>.</div>
+      ${BOMB_PACKS.map(p => `<div class="rec"><span style="font-size:22px">💣</span><div class="info"><div class="nm">${p.n} bombs</div><div class="cost">✦ ${p.price}</div></div>${btn(`bomb:${p.n}:${p.price}`, 'Buy', save.bits >= p.price)}</div>`).join('')}
+      <h4>Hats</h4><div class="sub">Buy a hat once, then wear it any time. Friends in your lobby see it too! (Press V on a planet to see yourself.)</div>
+      ${HATS.map(h => { const own = save.hats.includes(h.id);
+        return `<div class="rec"><span style="font-size:22px">${h.icon}</span><div class="info"><div class="nm">${h.name}${worn === h.id ? ' <span class="good">wearing</span>' : ''}</div>${own ? '' : `<div class="cost">✦ ${h.price}</div>`}</div>${own ? btn(`hat:${worn === h.id ? '' : h.id}`, worn === h.id ? 'Take off' : 'Wear', true) : btn(`buyhat:${h.id}`, 'Buy', save.bits >= h.price)}</div>`; }).join('')}
+      <h4>Big head</h4>
+      <div class="rec"><span style="font-size:22px">🗿</span><div class="info"><div class="nm">Enlarged head${save.bigOn ? ' <span class="good">on</span>' : ''}</div><div class="ds">Make your head HUGE.</div>${save.bigOwned ? '' : `<div class="cost">✦ ${BIG_HEAD_PRICE}</div>`}</div>${save.bigOwned ? btn('big', save.bigOn ? 'Shrink back' : 'Make it big', true) : btn('buybig', 'Buy', save.bits >= BIG_HEAD_PRICE)}</div>`;
+  } else B_.innerHTML = petShopHtml();
+}
+function shopAction(act) {
+  const [a, b, c] = act.split(':');
+  if (a === 'sell') {
+    const id = +b, have = save.minerals[id] || 0, n = c === 'all' ? have : Math.min(have, +c); if (n <= 0) return;
+    spendMineral(id, n); const got = n * mineralBits(id); save.bits += got; SFX.pickup(); pickupToast(`+${got} Star Bits`);
+  } else if (a === 'bomb') { const n = +b, p = +c; if (save.bits < p) return; save.bits -= p; save.bombs += n; SFX.craft(); toast(`+${n} bombs! Press G on a planet to throw one.`, 'good'); }
+  else if (a === 'buyhat') { const h = HATS.find(x => x.id === b); if (!h || save.bits < h.price || save.hats.includes(h.id)) return; save.bits -= h.price; save.hats.push(h.id); save.hat = h.id; SFX.win(); toast(`You got the ${h.name}! You're wearing it now.`, 'gold'); }
+  else if (a === 'hat') { save.hat = b && save.hats.includes(b) ? b : ''; SFX.place(); }
+  else if (a === 'buybig') { if (save.bits < BIG_HEAD_PRICE || save.bigOwned) return; save.bits -= BIG_HEAD_PRICE; save.bigOwned = save.bigOn = true; SFX.win(); toast('BIG HEAD MODE! Press V on a planet to see it.', 'gold'); }
+  else if (a === 'big') { save.bigOn = !save.bigOn; SFX.place(); }
+  else if (!petShopAction(a, b, c)) return;
+  renderShop(); writeSave(); updateStats();
+}
+
+/* ---------- hats and big heads on any hero model ---------- */
+function hatModel(id) {
+  const g = new THREE.Group(), M = (c, o) => stdMat(c, Object.assign({ roughness: 0.5, metalness: 0.1 }, o));
+  const cyl = (r1, r2, h, m, y) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 28), m); c.position.y = y; c.castShadow = true; g.add(c); return c; };
+  const bl = (r, m, x, y, z) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), m); s.position.set(x, y, z); g.add(s); return s; };
+  if (id === 'party') { const c = cyl(0, 0.15, 0.42, M('#ff5ac8'), 0.2); c.rotation.z = 0.12; bl(0.06, M('#ffe14d'), -0.025, 0.42, 0); for (let i = 0; i < 5; i++) bl(0.025, M(['#5affc8', '#ffe14d', '#3a8aff'][i % 3]), Math.sin(i * 1.3) * 0.1, 0.06 + i * 0.06, Math.cos(i * 1.3) * 0.1 * (1 - i * 0.15)); }
+  else if (id === 'cowboy') { const br = M('#8a5a2e'); cyl(0.44, 0.44, 0.03, br, 0.02).scale.set(1, 1, 0.85); cyl(0.19, 0.23, 0.24, br, 0.14); cyl(0.235, 0.235, 0.05, M('#3a2010'), 0.05); }
+  else if (id === 'top') { const bk = M('#1c1c24', { roughness: 0.35 }); cyl(0.34, 0.34, 0.03, bk, 0.02); cyl(0.2, 0.2, 0.42, bk, 0.23); cyl(0.205, 0.205, 0.07, M('#e8203f'), 0.08); }
+  else if (id === 'wizard') { const pu = M('#5a2ab0'); cyl(0.36, 0.36, 0.03, pu, 0.02); const c = cyl(0, 0.24, 0.7, pu, 0.37); c.rotation.z = -0.15; for (let i = 0; i < 4; i++) bl(0.035, M('#ffe14d', { emissive: '#ffe14d', emissiveIntensity: 0.8 }), Math.sin(i * 2) * 0.17 * (1 - i * 0.2), 0.12 + i * 0.13, Math.cos(i * 2) * 0.17 * (1 - i * 0.2)); }
+  else if (id === 'propeller') {
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.29, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#3a8aff')); cap.scale.y = 0.7; g.add(cap);
+    for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.295, 8, 6, i * Math.PI / 2, Math.PI / 4, 0, Math.PI / 2), M(['#ff3b5c', '#ffe14d'][i % 2])); s.scale.y = 0.71; g.add(s); }
+    cyl(0.02, 0.02, 0.14, M('#cccccc', { metalness: 0.7 }), 0.25);
+    const prop = new THREE.Group(); prop.position.y = 0.32; g.add(prop);
+    for (const sd of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.012, 0.07), M('#ff3b5c')); b.position.x = sd * 0.17; b.rotation.x = sd * 0.25; prop.add(b); }
+    g.userData.prop = prop;
+  } else if (id === 'crown') {
+    const gold = M('#ffcf3a', { metalness: 0.85, roughness: 0.2, emissive: '#6a4a00', emissiveIntensity: 0.3 });
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.14, 28, 1, true), gold); band.material.side = THREE.DoubleSide; band.position.y = 0.06; g.add(band);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, p = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 8), gold); p.position.set(Math.sin(a) * 0.23, 0.19, Math.cos(a) * 0.23); g.add(p); bl(0.025, gold, Math.sin(a) * 0.23, 0.27, Math.cos(a) * 0.23); }
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; bl(0.035, M(['#e8203f', '#2a8aff', '#2adf6a'][i], { emissive: ['#e8203f', '#2a8aff', '#2adf6a'][i], emissiveIntensity: 0.5 }), Math.sin(a) * 0.24, 0.06, Math.cos(a) * 0.24); }
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+function cosSig(hat, big) { return (hat || '') + '|' + (big ? 1 : 0); }
+function applyCos(g, hat, big) {
+  if (!g) return; const u = g.userData; if (!u.head) return;
+  const sig = cosSig(hat, big); if (u.cosSig === sig) return; u.cosSig = sig;
+  if (u.hatM) { u.head.remove(u.hatM); u.hatM = null; }
+  if (u.head0y === undefined) u.head0y = u.head.position.y;
+  u.head.scale.setScalar(big ? 1.8 : 1); u.head.position.y = u.head0y + (big ? 0.24 : 0);
+  if (hat && HATS.some(h => h.id === hat)) { u.hatM = hatModel(hat); u.hatM.position.y = 0.22; u.head.add(u.hatM); }
+}
+function spinHat(g, dt) { const p = g && g.userData.hatM && g.userData.hatM.userData.prop; if (p) p.rotation.y += dt * 14; }
+
+/* ---------- bombs ---------- */
+const BOMBS = [];
+function bombModel() {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 12), stdMat('#22222c', { metalness: 0.5, roughness: 0.3 })); b.castShadow = true; g.add(b);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 12), stdMat('#8a8a9a', { metalness: 0.8 })); cap.position.y = 0.22; g.add(cap);
+  const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6), stdMat('#c8a070')); fuse.position.set(0.03, 0.31, 0); fuse.rotation.z = -0.4; g.add(fuse);
+  const spark = glowSprite('#ffb84a', 0.7, 1); spark.position.set(0.07, 0.38, 0); g.add(spark); g.userData.spark = spark;
+  return g;
+}
+function throwBomb() {
+  if (mode !== 'planet' || !P || PL.deadT > 0) return;
+  if (save.bombs <= 0) { toast('No bombs! Buy some in the Star Bits Shop (K).', 'bad'); return; }
+  save.bombs--; queueSave();
+  const o = new V3(PL.pos.x, PL.pos.y + 1.5, PL.pos.z), d = new V3(-Math.sin(PL.yaw) * Math.cos(PL.pitch), Math.sin(PL.pitch), -Math.cos(PL.yaw) * Math.cos(PL.pitch));
+  const g = bombModel(); g.position.copy(o).addScaledVector(d, 0.8); P.scene.add(g);
+  BOMBS.push({ g, vel: d.multiplyScalar(15).add(new V3(0, 4, 0)), t: 0, P });
+  SFX.swing(); toast(`Bomb away! (${save.bombs} left)`);
+}
+function bombHitsSomething(p) {
+  if (getB(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) return true;
+  for (const m of P.mobs) if (!m.dead && m.g.position.distanceTo(p) < 1.1) return true;
+  for (const b of [P.boss, P.ultra]) if (b && !b.dead && b.g.position.distanceTo(p) < (b === P.ultra ? 4.6 : 3.2)) return true;
+  return p.y < 0;
+}
+function updateBombs(dt) {
+  for (let i = BOMBS.length - 1; i >= 0; i--) {
+    const bm = BOMBS[i];
+    if (bm.P !== P || mode !== 'planet') { BOMBS.splice(i, 1); continue; } // left the planet
+    bm.t += dt; bm.vel.y -= 20 * dt; const p = bm.g.position, prev = p.clone(); p.addScaledVector(bm.vel, dt);
+    bm.g.rotation.x += dt * 6; bm.g.userData.spark.material.opacity = 0.6 + Math.random() * 0.4;
+    if (bombHitsSomething(p) || bm.t > 4) { p.copy(prev); explode(p); P.scene.remove(bm.g); BOMBS.splice(i, 1); }
+  }
+}
+const BLAST_R = 2.7;
+function explode(at) {
+  SFX.crash(); setTimeout(() => SFX.hit(), 60);
+  for (const [c, n, s] of [['#ffb84a', 30, 9], ['#ff5a1a', 24, 7], ['#fff2a0', 14, 11], ['#8a8a96', 26, 4]]) P.parts.burst(at.x, at.y, at.z, c, n, s);
+  const fl = glowSprite('#ffc06a', 9, 1); fl.position.copy(at); P.scene.add(fl); (P.flashes = P.flashes || []).push({ s: fl, t: 0 });
+  // dig the crater (never the bottom of the world, never a friend's build unless you both have PvP on)
+  const cells = [], minerals = {}, r = BLAST_R, cx = Math.floor(at.x), cy = Math.floor(at.y), cz = Math.floor(at.z);
+  for (let x = cx - 3; x <= cx + 3; x++) for (let y = cy - 3; y <= cy + 3; y++) for (let z = cz - 3; z <= cz + 3; z++) {
+    if (y < 1 || (x + 0.5 - at.x) ** 2 + (y + 0.5 - at.y) ** 2 + (z + 0.5 - at.z) ** 2 > r * r) continue;
+    const b = getB(x, y, z); if (!b || b === B.CORE) continue;
+    const o = blockOwner(x, y, z); if (o && !(NET.pvp && o.pvp)) continue;
+    if (b >= B.ORE) { const id = P.p.minerals[b - B.ORE]; minerals[id] = (minerals[id] || 0) + 1; }
+    worldEdit(x, y, z, 0); cells.push([x, y, z]);
+  }
+  if (cells.length) buildRemesh(cells);
+  for (const id in minerals) { const k = minerals[id] * mineMul(), first = addMineral(+id, k); if (first) toast(`NEW MINERAL: ${MINERALS[id].name}! (tier ${MINERALS[id].tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+${k} ${MINERALS[id].name}`); }
+  // hurt monsters and bosses nearby (more in the middle of the blast)
+  const hurt = (target, pos, rad, dmg) => { const d = pos.distanceTo(at) - rad; if (d < 4.5) damageEnemy(target, Math.round(dmg * (1 - Math.max(0, d) / 6)), _v.subVectors(pos, at)); };
+  for (const m of P.mobs.slice()) if (!m.dead) hurt({ kind: 'mob', o: m }, m.g.position, 0.5, 70);
+  if (P.boss && !P.boss.dead) hurt({ kind: 'boss', o: P.boss }, P.boss.g.position, 2.5, 90);
+  if (P.ultra && !P.ultra.dead) hurt({ kind: 'boss', o: P.ultra }, P.ultra.g.position, 3.5, 90);
+  if (NET.pvp) for (const [id, rp] of P.remote) if (rp.st.pvp && rp.st.hp > 0 && rp.g.position.distanceTo(at) < 4.5) damageEnemy({ kind: 'player', o: rp, id }, 25, _v);
+  // you don't get hurt by your own bomb, but it does give you a push
+  const pd = PL.pos.distanceTo(at); if (pd < 5) { _w.subVectors(PL.pos, at).setY(0).normalize(); PL.vel.addScaledVector(_w, 6 * (1 - pd / 5)); PL.vel.y += 5 * (1 - pd / 5); }
+  queueSave(); renderHotbar();
+}
+function updateFlashes(dt) {
+  if (!P || !P.flashes) return;
+  for (let i = P.flashes.length - 1; i >= 0; i--) { const f = P.flashes[i]; f.t += dt; f.s.material.opacity = Math.max(0, 1 - f.t * 3); f.s.scale.setScalar(9 + f.t * 14); if (f.t > 0.35) { P.scene.remove(f.s); P.flashes.splice(i, 1); } }
+}
+
+/* ---------- every frame ---------- */
+let shopUiT = 0;
+function shopTick(dt) {
+  if (mode === 'planet' && P) {
+    updateBombs(dt); updateFlashes(dt);
+    if (PL.model) { applyCos(PL.model, save.hat, save.bigOn); spinHat(PL.model, dt); }
+    for (const [, r] of P.remote) { const co = r.st.co || [-1, 0]; applyCos(r.g, HATS[co[0]] ? HATS[co[0]].id : '', co[1]); spinHat(r.g, dt); }
+    petsTick(dt);
+  } else if (mode === 'space') shipPetsTick(dt);
+  shopUiT -= dt;
+  if (shopUiT <= 0) {
+    shopUiT = 0.3;
+    const st = $('stBits'); if (st) st.textContent = save.bits;
+    const chip = $('bombChip'); if (chip) { chip.hidden = mode !== 'planet' || !save.bombs; chip.textContent = `💣 ${save.bombs} · G to throw`; }
+  }
+}
+// what friends see: [hat number or -1, big head 0/1]
+function cosState() { return [HATS.findIndex(h => h.id === save.hat), save.bigOn ? 1 : 0]; }
+
+addEventListener('keydown', e => {
+  if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
+  if (mode !== 'space' && mode !== 'planet') return;
+  if (e.code === 'KeyK' && !CHAT.open) { e.stopImmediatePropagation(); if (!$('shopBox').hidden) { hideSheet('shopBox'); requestLock(); } else if (!uiOpen()) openShop(); }
+  if (e.code === 'KeyG' && mode === 'planet' && !BUILD.on && !uiOpen() && !CHAT.open) { e.stopImmediatePropagation(); throwBomb(); }
+}, true);
+/* ================= 2.1: SHOP PETS (Dog, Cat, Bunny, Snake) + HOLIDAY OUTFITS =================
+   - Buy pets in the Star Bits Shop. They follow you on every planet (they don't fight; your wolves do that).
+   - In space, the snake wraps itself around your rocket; the other pets ride in a bubble dome on top.
+   - Holiday outfits (Halloween, Christmas, Easter) can only be bought during that holiday's month.
+     Once you own one you keep it forever and can wear it any time.
+   - Friends in a lobby see your pets and their outfits. */
+const PET_KINDS = [
+  { k: 'dog', name: 'Dog', icon: '🐶', price: 250 },
+  { k: 'cat', name: 'Cat', icon: '🐱', price: 250 },
+  { k: 'bunny', name: 'Bunny', icon: '🐰', price: 300 },
+  { k: 'snake', name: 'Snake', icon: '🐍', price: 400 },
+];
+const OUTFITS = [
+  { k: 'halloween', name: 'Halloween', icon: '🎃', month: () => 9, monthName: () => 'October' },
+  { k: 'christmas', name: 'Christmas', icon: '🎄', month: () => 11, monthName: () => 'December' },
+  { k: 'easter', name: 'Easter', icon: '🥚', month: y => easterMonth(y), monthName: () => { const n = new Date(), y = n.getFullYear(), m = easterMonth(y) < n.getMonth() ? easterMonth(y + 1) : easterMonth(y); return m === 2 ? 'March' : 'April'; } },
+];
+const OUTFIT_PRICE = 120;
+// month (0-11) that Easter Sunday falls in (the usual calendar formula)
+function easterMonth(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return Math.floor((h + l - 7 * m + 114) / 31) - 1;
+}
+function outfitOnSale(o) { const now = new Date(); return now.getMonth() === o.month(now.getFullYear()); }
+function petRec(k) { return save.pets[k]; }
+function petsOut() { return PET_KINDS.filter(p => petRec(p.k) && petRec(p.k).on).map(p => ({ k: p.k, o: petRec(p.k).o || '' })); }
+function petsSig(list) { return list.map(p => p.k + ':' + p.o).join(','); }
+// what friends see: [[pet number, outfit number (0 = normal)], ...]
+function petState() { return petsOut().map(p => [PET_KINDS.findIndex(x => x.k === p.k), OUTFITS.findIndex(o => o.k === p.o) + 1]); }
+function petsFromState(pt) { return (pt || []).map(([a, b]) => ({ k: PET_KINDS[a] ? PET_KINDS[a].k : 'dog', o: OUTFITS[b - 1] ? OUTFITS[b - 1].k : '' })); }
+
+/* ---------- shop tab ---------- */
+function petShopHtml() {
+  return `<div class="sub">Pets follow you on every planet and ride along in your rocket. Holiday outfits are only for sale during their holiday month, so grab them while you can!</div>` +
+    PET_KINDS.map(pk => {
+      const r = petRec(pk.k);
+      if (!r) return `<div class="rec"><span style="font-size:26px">${pk.icon}</span><div class="info"><div class="nm">${pk.name}</div><div class="ds">${pk.k === 'snake' ? 'Wraps around your rocket in space!' : 'Rides in a bubble dome on your rocket.'}</div><div class="cost">✦ ${pk.price}</div></div>${btn(`pet:${pk.k}`, 'Adopt', save.bits >= pk.price)}</div>`;
+      const outs = [{ k: '', name: 'Normal', icon: '✨' }].concat(OUTFITS).map(o => {
+        const own = !o.k || r.outs.includes(o.k), wearing = (r.o || '') === o.k;
+        const b = wearing ? '<span class="good">wearing</span>' : own ? btn(`wear:${pk.k}:${o.k}`, 'Wear', true)
+          : outfitOnSale(o) ? btn(`outfit:${pk.k}:${o.k}`, `Buy ✦ ${OUTFIT_PRICE}`, save.bits >= OUTFIT_PRICE) : `<span class="sub">on sale in ${o.monthName()}</span>`;
+        return `<div class="outfit${wearing ? ' on' : ''}"><span>${o.icon} ${o.name}</span>${b}</div>`;
+      }).join('');
+      return `<div class="rec" style="flex-wrap:wrap"><span style="font-size:26px">${pk.icon}</span><div class="info"><div class="nm">${pk.name} <span class="good">yours</span></div><div class="ds">${r.on ? 'Coming along with you' : 'Staying home'}</div></div>${btn(`petOn:${pk.k}`, r.on ? 'Leave home' : 'Bring along', true)}<div class="outfits">${outs}</div></div>`;
+    }).join('');
+}
+function petShopAction(a, b, c) {
+  const pk = PET_KINDS.find(x => x.k === b);
+  if (a === 'pet') { if (!pk || petRec(b) || save.bits < pk.price) return false; save.bits -= pk.price; save.pets[b] = { on: true, o: '', outs: [] }; SFX.win(); banner(`${pk.icon} New pet!`, `Your ${pk.name} will follow you on planets and ride in your rocket.`, 3200); return true; }
+  const r = petRec(b); if (!r) return false;
+  if (a === 'petOn') { r.on = !r.on; SFX.place(); return true; }
+  if (a === 'wear') { if (c && !r.outs.includes(c)) return false; r.o = c || ''; SFX.place(); return true; }
+  if (a === 'outfit') { const o = OUTFITS.find(x => x.k === c); if (!o || !outfitOnSale(o) || r.outs.includes(c) || save.bits < OUTFIT_PRICE) return false; save.bits -= OUTFIT_PRICE; r.outs.push(c); r.o = c; SFX.win(); toast(`${o.icon} Your ${pk.name} got the ${o.name} outfit! It's yours to keep forever.`, 'gold'); return true; }
+  return false;
+}
+
+/* ---------- pet models ---------- */
+const PET_COLORS = {
+  '': { dog: ['#c8873a', '#f4e2c4'], cat: ['#e88a3a', '#fff4e4'], bunny: ['#f6f2ee', '#ffb8cc'], snake: ['#3fae4a', '#e8e070'] },
+  halloween: { dog: ['#2a2232', '#ff8a1a'], cat: ['#1c1a22', '#ff8a1a'], bunny: ['#3a2a4a', '#ff8a1a'], snake: ['#2a2232', '#ff8a1a'] },
+  christmas: { dog: ['#d8283a', '#ffffff'], cat: ['#d8283a', '#ffffff'], bunny: ['#ffffff', '#d8283a'], snake: ['#2a9a3a', '#d8283a'] },
+  easter: { dog: ['#ffc0dc', '#fff6c0'], cat: ['#c8b0ff', '#ffffff'], bunny: ['#b8f0ff', '#ffc0dc'], snake: ['#fff0a0', '#b8f0ff'] },
+};
+function outfitHat(o, s) { // a holiday hat, s = size, sitting at y=0
+  const g = new THREE.Group(), M = c => stdMat(c, { roughness: 0.6, metalness: 0 });
+  if (o === 'halloween') { const brim = new THREE.Mesh(new THREE.CylinderGeometry(s * 1.3, s * 1.3, s * 0.08, 20), M('#1a1420')); const c = new THREE.Mesh(new THREE.ConeGeometry(s * 0.7, s * 1.9, 16), M('#1a1420')); c.position.y = s * 0.95; c.rotation.z = -0.25; const band = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.66, s * 0.7, s * 0.2, 16), M('#8a3aff')); band.position.y = s * 0.14; g.add(brim, c, band); }
+  else if (o === 'christmas') { const c = new THREE.Mesh(new THREE.ConeGeometry(s * 0.8, s * 1.6, 16), M('#d8283a')); c.position.y = s * 0.8; c.rotation.z = 0.35; const brim = new THREE.Mesh(new THREE.TorusGeometry(s * 0.8, s * 0.2, 8, 20), M('#ffffff')); brim.rotation.x = Math.PI / 2; const pom = new THREE.Mesh(new THREE.SphereGeometry(s * 0.28, 10, 8), M('#ffffff')); pom.position.set(s * 0.55, s * 1.5, 0); g.add(c, brim, pom); }
+  else if (o === 'easter') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, f = new THREE.Mesh(new THREE.SphereGeometry(s * 0.24, 10, 8), stdMat(['#ff8ac8', '#ffe14d', '#8ad8ff', '#b88aff'][i % 4], { roughness: 0.5, emissive: ['#ff8ac8', '#ffe14d', '#8ad8ff', '#b88aff'][i % 4], emissiveIntensity: 0.2 })); f.position.set(Math.sin(a) * s * 0.85, s * 0.1, Math.cos(a) * s * 0.85); g.add(f); } const ring = new THREE.Mesh(new THREE.TorusGeometry(s * 0.85, s * 0.07, 6, 24), M('#5ac85a')); ring.rotation.x = Math.PI / 2; g.add(ring); }
+  return g;
+}
+function buildPet(kind, outfit) {
+  const g = new THREE.Group(), bod = new THREE.Group(), legs = []; g.add(bod);
+  const [c1, c2] = (PET_COLORS[outfit] || PET_COLORS[''])[kind], M = (c, o) => stdMat(c, Object.assign({ roughness: 0.7, metalness: 0 }, o));
+  const m1 = M(c1), m2 = M(c2), dark = M('#1a1a1a');
+  const ball = (rad, mat, x, y, z, sx = 1, sy = 1, sz = 1, parent = bod) => { const m = new THREE.Mesh(new THREE.SphereGeometry(rad, 16, 12), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m; };
+  const eyeCol = outfit === 'halloween' ? '#ffb020' : '#ffffff';
+  const eyes = (y, z, gap, rad, parent) => { for (const sd of [-1, 1]) { const e = ball(rad, M(eyeCol, { roughness: 0.2, emissive: outfit === 'halloween' ? '#ff8a00' : '#000000', emissiveIntensity: 0.8 }), sd * gap, y, z, 1, 1, 1, parent); const p = new THREE.Mesh(new THREE.SphereGeometry(rad * 0.55, 10, 8), new THREE.MeshBasicMaterial({ color: '#111' })); p.position.z = rad * 0.6; e.add(p); } };
+  const leg = (mat, x, z, len, rad) => { const l = new THREE.Group(); l.position.set(x, len, z); const m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.85, len, 8), mat); m.position.y = -len / 2; m.castShadow = true; l.add(m); bod.add(l); legs.push(l); };
+  const head = new THREE.Group(); bod.add(head);
+  let tail = null, hatY = 0.2, hatS = 0.12, h = 0.5, segs = null;
+  if (kind === 'dog') {
+    ball(0.26, m1, 0, 0.5, 0, 0.85, 0.8, 1.35); ball(0.16, m2, 0, 0.44, 0.15, 0.8, 0.7, 1);
+    head.position.set(0, 0.72, 0.36); ball(0.19, m1, 0, 0, 0, 1, 0.95, 1, head); ball(0.1, m2, 0, -0.06, 0.16, 1, 0.75, 1.2, head); ball(0.04, dark, 0, -0.03, 0.28, 1, 1, 1, head);
+    for (const sd of [-1, 1]) { const e = ball(0.08, M(outfit ? c2 : '#8a5222'), sd * 0.17, 0.02, -0.02, 0.5, 1.4, 0.8, head); e.rotation.z = sd * 0.3; }
+    eyes(0.05, 0.14, 0.08, 0.04, head);
+    for (const [x, z] of [[-0.11, 0.2], [0.11, 0.2], [-0.11, -0.2], [0.11, -0.2]]) leg(m1, x, z, 0.32, 0.05);
+    tail = new THREE.Group(); tail.position.set(0, 0.56, -0.32); bod.add(tail); ball(0.06, m1, 0, 0.1, -0.06, 0.8, 0.8, 2.2, tail).rotation.x = -0.8;
+    const col = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 20), M(outfit === 'christmas' ? '#2a9a3a' : '#3a8aff')); col.position.set(0, 0.62, 0.27); col.rotation.x = Math.PI / 2 - 0.5; bod.add(col);
+    hatY = 0.16; hatS = 0.1; h = 0.6;
+  } else if (kind === 'cat') {
+    ball(0.22, m1, 0, 0.42, 0, 0.8, 0.8, 1.35); ball(0.13, m2, 0, 0.37, 0.12, 0.8, 0.7, 1);
+    head.position.set(0, 0.62, 0.3); ball(0.17, m1, 0, 0, 0, 1.05, 0.95, 0.95, head); ball(0.07, m2, 0, -0.05, 0.13, 1.2, 0.8, 0.8, head); ball(0.025, M('#ff7a9a'), 0, -0.02, 0.2, 1, 1, 1, head);
+    for (const sd of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.13, 4), m1); e.position.set(sd * 0.1, 0.16, -0.02); e.rotation.z = -sd * 0.25; head.add(e); }
+    for (const sd of [-1, 1]) for (const k of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 3), M('#ffffff')); w.rotation.z = Math.PI / 2 + k * 0.15; w.position.set(sd * 0.12, -0.04 + k * 0.015, 0.14); head.add(w); }
+    eyes(0.04, 0.12, 0.07, 0.035, head);
+    for (const [x, z] of [[-0.09, 0.17], [0.09, 0.17], [-0.09, -0.17], [0.09, -0.17]]) leg(m1, x, z, 0.26, 0.04);
+    tail = new THREE.Group(); tail.position.set(0, 0.48, -0.28); bod.add(tail);
+    const curve = new THREE.CatmullRomCurve3([new V3(0, 0, 0), new V3(0, 0.15, -0.12), new V3(0, 0.35, -0.12), new V3(0, 0.45, 0)]);
+    const t = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.035, 6), m1); t.castShadow = true; tail.add(t);
+    hatY = 0.15; hatS = 0.09; h = 0.5;
+  } else if (kind === 'bunny') {
+    ball(0.24, m1, 0, 0.32, 0, 0.9, 0.85, 1.1); ball(0.08, M('#ffffff'), 0, 0.36, -0.26);
+    head.position.set(0, 0.58, 0.18); ball(0.17, m1, 0, 0, 0, 1, 0.95, 0.95, head); ball(0.025, M('#ff7a9a'), 0, -0.02, 0.17, 1, 1, 1, head);
+    for (const sd of [-1, 1]) { const e = ball(0.06, m1, sd * 0.07, 0.26, -0.02, 0.7, 2.6, 0.5, head); e.rotation.z = -sd * 0.12; ball(0.035, m2, sd * 0.07, 0.26, 0.012, 0.6, 2.4, 0.3, head).rotation.z = -sd * 0.12; }
+    eyes(0.04, 0.12, 0.07, 0.035, head);
+    for (const [x, z] of [[-0.09, 0.12], [0.09, 0.12]]) leg(m1, x, z, 0.14, 0.045);
+    for (const sd of [-1, 1]) ball(0.08, m1, sd * 0.13, 0.1, -0.05, 0.8, 0.7, 1.5);
+    hatY = 0.42; hatS = 0.08; h = 0.45;
+  } else { // snake: a chain of balls that wiggles when it slithers
+    segs = [];
+    for (let i = 0; i < 9; i++) { const r = 0.09 - i * 0.006; const s = ball(r, i % 2 ? m2 : m1, 0, r, -i * 0.13); segs.push(s); }
+    head.position.set(0, 0.11, 0.13); ball(0.11, m1, 0, 0, 0, 1.1, 0.8, 1.3, head);
+    eyes(0.05, 0.08, 0.06, 0.03, head);
+    const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.005, 0.12), M('#ff3a5a')); tongue.position.set(0, -0.03, 0.17); head.add(tongue);
+    hatY = 0.07; hatS = 0.08; h = 0.25;
+  }
+  if (outfit) { const hat = outfitHat(outfit, hatS); hat.position.y = hatY; head.add(hat);
+    if (outfit === 'christmas' && kind !== 'snake') { const sc = new THREE.Mesh(new THREE.TorusGeometry(kind === 'bunny' ? 0.14 : 0.13, 0.035, 8, 20), M('#2a9a3a')); sc.position.copy(head.position).add(new V3(0, -0.13, -0.05)); sc.rotation.x = Math.PI / 2 - 0.3; bod.add(sc); }
+    if (outfit === 'halloween' && kind !== 'snake') { const cape = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.5), M('#5a1a8a')); cape.scale.set(0.8, 0.6, 1.1); cape.position.y = kind === 'bunny' ? 0.38 : kind === 'cat' ? 0.48 : 0.56; bod.add(cape); }
+  }
+  addRim(g, 0.3);
+  return { g, bod, legs, head, kind, tail, segs, h, w: true };
+}
+
+/* ---------- pets on a planet ---------- */
+function spawnShopPets() {
+  (P.spets || []).forEach(a => P.scene.remove(a.g)); P.spets = [];
+  petsOut().forEach((pt, k) => {
+    const a = buildPet(pt.k, pt.o); a.i = 6 + k; petCatchUp(a); a.head0 = a.head.position.clone(); a.t = Math.random() * 10;
+    P.scene.add(a.g); P.spets.push(a);
+  });
+  P.spetsSig = petsSig(petsOut());
+}
+function petsTick(dt) {
+  if (P.spetsSig !== petsSig(petsOut())) spawnShopPets();
+  for (const a of P.spets) {
+    const p = a.g.position, dP = Math.hypot(p.x - PL.pos.x, p.z - PL.pos.z);
+    a.away = Math.abs(p.y - PL.pos.y) > 2.6 ? (a.away || 0) + dt : 0;
+    let moving = false, fast = false;
+    if (dP > 32 || Math.abs(p.y - PL.pos.y) > 10 || (a.away > 1.5 && PL.onGround) || (a.stuck > 1.5 && (dP > 4 || Math.abs(p.y - PL.pos.y) > 2.5)) || PL.deadT > 0) petCatchUp(a);
+    else if (dP > 2.4 + (a.i - 6) * 0.5) {
+      a.dir = Math.atan2(PL.pos.x - p.x, PL.pos.z - p.z); const spd = dP > 8 ? 6.5 : 3.4; fast = dP > 8;
+      moving = petStep(a, dt, spd); petProgress(a, dP, spd, dt);
+    } else { a.stuck = 0; a.prevD = undefined; if (Math.random() < dt * 0.5) a.dir += (Math.random() - 0.5) * 1.5; }
+    poseAnimal(a, dt, moving, fast); animatePet(a, dt, moving);
+  }
+  remotePetsTick(dt);
+}
+function animatePet(a, dt, moving) {
+  a.head.position.y = a.head0 ? a.head0.y : a.head.position.y; // no grazing for pets
+  a.bod.position.y = 0;
+  if (a.kind === 'bunny' && moving) a.bod.position.y = Math.abs(Math.sin(a.t * 9)) * 0.22;
+  if (a.kind === 'snake') a.segs.forEach((s, i) => { s.position.x = Math.sin(a.t * (moving ? 9 : 2) - i * 0.8) * (moving ? 0.07 : 0.03) * Math.min(1, i * 0.5); });
+  if (a.kind === 'dog' && a.tail) a.tail.rotation.y = Math.sin(a.t * 18) * 0.6;
+  if (a.kind === 'cat' && a.tail) a.tail.rotation.z = Math.sin(a.t * 2) * 0.3;
+}
+// friends' pets trot along behind them
+function remotePetsTick(dt) {
+  const RP = P.rpets || (P.rpets = new Map());
+  for (const [id, r] of P.remote) {
+    const list = petsFromState(r.st.pt), sig = petsSig(list); let e = RP.get(id);
+    if (!e || e.sig !== sig) {
+      if (e) e.pets.forEach(a => P.scene.remove(a.g));
+      e = { sig, pets: list.map((pt, k) => { const a = buildPet(pt.k, pt.o); a.i = k; a.head0 = a.head.position.clone(); a.t = Math.random() * 10; a.g.position.copy(r.g.position); P.scene.add(a.g); return a; }) };
+      RP.set(id, e);
+    }
+    e.pets.forEach((a, k) => {
+      const ang = (r.st.ry || 0) + (k - (e.pets.length - 1) / 2) * 0.7, tx = r.g.position.x + Math.sin(ang) * 1.8, tz = r.g.position.z + Math.cos(ang) * 1.8;
+      const p = a.g.position, d = Math.hypot(tx - p.x, tz - p.z); let moving = false;
+      if (d > 12) p.set(tx, r.g.position.y, tz);
+      else if (d > 0.4) { a.dir = Math.atan2(tx - p.x, tz - p.z); const s = Math.min(d, (d > 4 ? 7 : 3.5) * dt); p.x += Math.sin(a.dir) * s; p.z += Math.cos(a.dir) * s; moving = true; }
+      poseAnimal(a, dt, moving, d > 4); animatePet(a, dt, moving);
+    });
+  }
+  for (const [id, e] of RP) if (!P.remote.has(id)) { e.pets.forEach(a => P.scene.remove(a.g)); RP.delete(id); } // friends who left take their pets
+}
+
+/* ---------- pets on the rocket (space) ---------- */
+// rocket model space: y is the nose, +z is the top of the ship when flying
+const ROCKET_PROFILE = [[0, -3], [0.95, -3], [1.18, -2.1], [1.25, -0.4], [1.12, 1.4], [0.8, 2.6], [0.62, 3.0]];
+function rocketRadius(y) { for (let i = 1; i < ROCKET_PROFILE.length; i++) { const [r0, y0] = ROCKET_PROFILE[i - 1], [r1, y1] = ROCKET_PROFILE[i]; if (y <= y1) return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return 0.6; }
+function dressRocketPets(model, list) {
+  const u = model.userData, sig = petsSig(list); if (u.petSig === sig) return; u.petSig = sig;
+  if (u.petVis) { model.remove(u.petVis); u.petVis = null; }
+  if (!list.length) return;
+  const vis = new THREE.Group(); model.add(vis); u.petVis = vis; u.domePets = [];
+  const riders = list.filter(p => p.k !== 'snake'), snake = list.find(p => p.k === 'snake');
+  if (riders.length) {
+    const dome = new THREE.Group(); dome.position.set(0, -0.6, rocketRadius(-0.6) - 0.15); dome.rotation.x = Math.PI / 2; vis.add(dome); // dome "up" = top of the ship
+    const R = 0.55 + riders.length * 0.12;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.05, 0.2, 32), stdMat('#b9c3d6', { metalness: 0.85, roughness: 0.25 })); base.position.y = 0.1; dome.add(base);
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#bff6ff', transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.2, emissive: '#2fd8ff', emissiveIntensity: 0.15, depthWrite: false }));
+    glass.position.y = 0.2; glass.renderOrder = 5; dome.add(glass);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.05, 8, 32), stdMat('#ffffff', { metalness: 0.8, roughness: 0.2 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.2; dome.add(ring);
+    riders.forEach((pt, k) => {
+      const a = buildPet(pt.k, pt.o), w = new THREE.Group(); a.g.rotation.y = Math.PI; a.g.scale.setScalar(0.9);
+      w.add(a.g); w.position.set((k - (riders.length - 1) / 2) * 0.42, 0.2, 0); dome.add(w); a.head0 = a.head.position.clone(); a.t = k; u.domePets.push(a);
+    });
+  }
+  if (snake) {
+    const [c1, c2] = (PET_COLORS[snake.o] || PET_COLORS['']).snake, pts = [], turns = 2.25, y0 = -0.9, y1 = 2.35;
+    for (let i = 0; i <= 80; i++) { const f = i / 80, y = y0 + (y1 - y0) * f, a = f * turns * Math.PI * 2, r = rocketRadius(y) + 0.13; pts.push(new V3(Math.sin(a) * r, y, Math.cos(a) * r)); }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.15, 10), stdMat(c1, { roughness: 0.6 })); tube.castShadow = true; vis.add(tube);
+    for (let i = 4; i < 80; i += 6) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), stdMat(c2, { roughness: 0.6 })), p = pts[i], k = 1 + 0.1 / Math.hypot(p.x, p.z); s.position.set(p.x * k, p.y, p.z * k); vis.add(s); }
+    const end = pts[80], ang = turns * Math.PI * 2, hd = buildPet('snake', snake.o);
+    const head = hd.head; head.parent.remove(head); head.scale.setScalar(1.6); head.position.copy(end).add(new V3(Math.sin(ang) * 0.1, 0.15, Math.cos(ang) * 0.1)); head.rotation.set(-0.9, ang, 0, 'YXZ'); vis.add(head);
+  }
+  vis.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+function shipPetsTick(dt) {
+  if (ship.model) { dressRocketPets(ship.model, petsOut()); bobDome(ship.model, dt); }
+  for (const [id, o] of remoteShips) { const pe = NET.peers.get(id); if (pe) { dressRocketPets(o.m, petsFromState(pe.st.pt)); bobDome(o.m, dt); } }
+}
+function bobDome(model, dt) { for (const a of model.userData.domePets || []) { a.t += dt; a.bod.position.y = Math.abs(Math.sin(a.t * 3)) * 0.05; if (a.tail && a.kind === 'dog') a.tail.rotation.y = Math.sin(a.t * 16) * 0.6; a.head.rotation.y = Math.sin(a.t * 0.7) * 0.5; } }
 /* ================= UI: toasts, HUD, crafting, runic table, ship parts, map, title ================= */
 const GEAR_NAMES = { tool: 'mining laser', weapon: 'sword', armor: 'armor' };
 const GEAR_COST = { tool: 3, weapon: 4, armor: 6 };
@@ -5976,8 +6410,8 @@ function updateStats() {
   $('stHelpers').textContent = save.helpers.length; $('stOrbs').textContent = save.orbs; $('stMinerals').textContent = `${mineralsFound()}/200`; $('stVisited').textContent = `${save.visited.length}/${PLANETS.length}`;
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
-const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
-const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
+const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>K</kbd> Star Bits Shop<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
+const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
 function setHelp() { $('help').innerHTML = mode === 'planet' ? HELP_PLANET : HELP_SPACE; }
 
 /* ---------- title screen ---------- */
@@ -6109,7 +6543,7 @@ function netBadge() {
   b.hidden = false; b.textContent = NET.peers.size ? `Lobby ${NET.code} · connected · ${NET.peers.size + 1} players` : `Lobby ${NET.code} · waiting for friends…`;
 }
 function myState() {
-  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0 };
+  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState() };
   if (mode === 'planet' && P) { Object.assign(s, { p: P.p.id, x: +PL.pos.x.toFixed(2), y: +PL.pos.y.toFixed(2), z: +PL.pos.z.toFixed(2), ry: +PL.yaw.toFixed(2), hp: Math.round(PL.hp), mv: +Math.hypot(PL.vel.x, PL.vel.z).toFixed(1) }); }
   else { const q = ship.g.quaternion, p = ship.g.position; Object.assign(s, { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)] }); }
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
@@ -6121,6 +6555,8 @@ function cleanState(st) {
   if (!st || typeof st !== 'object') return null;
   const num = v => (typeof v === 'number' && isFinite(v) ? v : 0);
   const out = { n: cleanName(String(st.n || 'Pilot')) || 'Pilot', h: clamp(num(st.h) | 0, 0, HEROES.length - 1), m: st.m === 'p' ? 'p' : 's', pvp: st.pvp ? 1 : 0, g: (num(st.g) | 0) || CLASSIC_SEED, p: num(st.p) | 0, x: num(st.x), y: num(st.y), z: num(st.z), ry: num(st.ry), hp: num(st.hp), mv: clamp(num(st.mv), 0, 12) };
+  out.co = Array.isArray(st.co) ? [clamp(num(st.co[0]) | 0, -1, HATS.length - 1), st.co[1] ? 1 : 0] : [-1, 0];
+  out.pt = Array.isArray(st.pt) ? st.pt.slice(0, PET_KINDS.length).filter(p => Array.isArray(p)).map(p => [clamp(num(p[0]) | 0, 0, PET_KINDS.length - 1), clamp(num(p[1]) | 0, 0, OUTFITS.length)]) : [];
   out.u = String(st.u || '').replace(/[^a-z0-9]/g, '').slice(0, 16);
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];
@@ -6419,6 +6855,8 @@ function initTouch() {
       <button data-tap="KeyB" data-p="1">B<small>Build</small></button>
       <button data-tap="KeyM">M<small>Map</small></button>
       <button data-tap="KeyJ">J<small>Log</small></button>
+      <button data-tap="KeyK">K<small>Shop</small></button>
+      <button data-tap="KeyG" data-p="1">💣<small>Bomb</small></button>
       <button data-tap="KeyV">V<small>View</small></button>
       <button data-tap="KeyU" data-p="1">U<small>Climb</small></button>
       <button data-tap="KeyT" id="tChat" hidden>💬<small>Chat</small></button>
@@ -6620,7 +7058,7 @@ function main(now) {
     if (mode === 'planet' && P) { updatePlanet(dt, nowT); renderFrame(P.scene, fpsCam, dt); }
     else { updateSpace(dt, nowT); renderFrame(space, spaceCam, dt); }
     if (AU.eng) { const on = mode === 'space' && AU.sfxOn; AU.eng.g.gain.value = on ? 0.03 + Math.min(1, Math.abs(ship.vel) / 600) * 0.06 : 0; AU.eng.o.frequency.value = 40 + Math.abs(ship.vel) * 0.06; }
-    netTick(dt); chatTick(); tutTick(dt); diffTick(dt);
+    netTick(dt); chatTick(); tutTick(dt); diffTick(dt); shopTick(dt);
     statT -= dt; if (statT <= 0 && mode !== 'title') { statT = 0.5; updateStats(); }
   } catch (err) { console.error(err); }
 }
@@ -6635,7 +7073,7 @@ function boot() {
     Object.assign(save, save.worlds[GALAXY_SEED] || { visited: [], saved: [], leftGalaxy: false }); save.seed = GALAXY_SEED;
     if (s) writeSave();
   }
-  tutInit(); diffInit(); renderDiffPickers();
+  tutInit(); diffInit(); shopInit(); renderDiffPickers();
   $('loading').hidden = true; showTitle(); showWhatsNew(); requestAnimationFrame(main);
   // came back from a lobby warp: connect now
   let lob = null; try { lob = JSON.parse(localStorage.getItem('galaxy-beyond-lobby')); localStorage.removeItem('galaxy-beyond-lobby'); } catch (e) { }
