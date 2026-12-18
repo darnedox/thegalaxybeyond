@@ -71,6 +71,7 @@ function blockOwner(x, y, z) {
 }
 // can I break this block? shows a message when not
 function canBreak(x, y, z) {
+  if (P && P.p.race) return false; // 2.1.4: the race track stays perfect
   const o = blockOwner(x, y, z); if (!o) return true;
   if (NET.pvp && o.pvp) return true;
   if (nowT - (ESYNC.toastT || -9) > 2.5) { ESYNC.toastT = nowT; toast(`That's ${o.name}'s build. Only they can break it (or turn PvP on together with P).`, 'bad'); }

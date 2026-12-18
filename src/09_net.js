@@ -10,7 +10,7 @@ function netBadge() {
   b.hidden = false; b.textContent = NET.peers.size ? `Lobby ${NET.code} · connected · ${NET.peers.size + 1} players` : `Lobby ${NET.code} · waiting for friends…`;
 }
 function myState() {
-  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState() };
+  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState(), kt: kartState() };
   if (mode === 'planet' && P) { Object.assign(s, { p: P.p.id, x: +PL.pos.x.toFixed(2), y: +PL.pos.y.toFixed(2), z: +PL.pos.z.toFixed(2), ry: +PL.yaw.toFixed(2), hp: Math.round(PL.hp), mv: +Math.hypot(PL.vel.x, PL.vel.z).toFixed(1) }); }
   else { const q = ship.g.quaternion, p = ship.g.position; Object.assign(s, { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)] }); }
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
@@ -24,6 +24,7 @@ function cleanState(st) {
   const out = { n: cleanName(String(st.n || 'Pilot')) || 'Pilot', h: clamp(num(st.h) | 0, 0, HEROES.length - 1), m: st.m === 'p' ? 'p' : 's', pvp: st.pvp ? 1 : 0, g: (num(st.g) | 0) || CLASSIC_SEED, p: num(st.p) | 0, x: num(st.x), y: num(st.y), z: num(st.z), ry: num(st.ry), hp: num(st.hp), mv: clamp(num(st.mv), 0, 12) };
   out.co = Array.isArray(st.co) ? [clamp(num(st.co[0]) | 0, -1, HATS.length - 1), st.co[1] ? 1 : 0] : [-1, 0];
   out.pt = Array.isArray(st.pt) ? st.pt.slice(0, PET_KINDS.length).filter(p => Array.isArray(p)).map(p => [clamp(num(p[0]) | 0, 0, PET_KINDS.length - 1), clamp(num(p[1]) | 0, 0, OUTFITS.length)]) : [];
+  out.kt = clamp(num(st.kt) | 0, 0, KART_COLORS.length);
   out.u = String(st.u || '').replace(/[^a-z0-9]/g, '').slice(0, 16);
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];

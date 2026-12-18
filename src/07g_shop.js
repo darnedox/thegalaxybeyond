@@ -52,6 +52,7 @@ function renderShop() {
       <h4>Hats</h4><div class="sub">Buy a hat once, then wear it any time. Friends in your lobby see it too! (Press V on a planet to see yourself.)</div>
       ${HATS.map(h => { const own = save.hats.includes(h.id);
         return `<div class="rec"><span style="font-size:22px">${h.icon}</span><div class="info"><div class="nm">${h.name}${worn === h.id ? ' <span class="good">wearing</span>' : ''}</div>${own ? '' : `<div class="cost">✦ ${h.price}</div>`}</div>${own ? btn(`hat:${worn === h.id ? '' : h.id}`, worn === h.id ? 'Take off' : 'Wear', true) : btn(`buyhat:${h.id}`, 'Buy', save.bits >= h.price)}</div>`; }).join('')}
+      ${kartShopHtml()}
       <h4>Big head</h4>
       <div class="rec"><span style="font-size:22px">🗿</span><div class="info"><div class="nm">Enlarged head${save.bigOn ? ' <span class="good">on</span>' : ''}</div><div class="ds">Make your head HUGE.</div>${save.bigOwned ? '' : `<div class="cost">✦ ${BIG_HEAD_PRICE}</div>`}</div>${save.bigOwned ? btn('big', save.bigOn ? 'Shrink back' : 'Make it big', true) : btn('buybig', 'Buy', save.bits >= BIG_HEAD_PRICE)}</div>`;
   } else B_.innerHTML = petShopHtml();
@@ -66,7 +67,7 @@ function shopAction(act) {
   else if (a === 'hat') { save.hat = b && save.hats.includes(b) ? b : ''; SFX.place(); }
   else if (a === 'buybig') { if (save.bits < BIG_HEAD_PRICE || save.bigOwned) return; save.bits -= BIG_HEAD_PRICE; save.bigOwned = save.bigOn = true; SFX.win(); toast('BIG HEAD MODE! Press V on a planet to see it.', 'gold'); }
   else if (a === 'big') { save.bigOn = !save.bigOn; SFX.place(); }
-  else if (!petShopAction(a, b, c)) return;
+  else if (!petShopAction(a, b, c) && !kartShopAction(a, b)) return;
   renderShop(); writeSave(); updateStats();
 }
 

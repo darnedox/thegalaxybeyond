@@ -182,6 +182,7 @@ input{font-family:var(--ui)}
 .outfits{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:6px}
 .outfit{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px}
 .outfit.on{border-color:var(--sun)}
+#raceHud{position:fixed;left:50%;transform:translateX(-50%);top:14px;font:700 18px "Chakra Petch",system-ui,sans-serif;color:#fff;background:rgba(10,8,30,.65);border:1px solid var(--line);padding:6px 16px;border-radius:999px;pointer-events:none;z-index:6}
 #bombChip{position:fixed;left:50%;transform:translateX(-50%);bottom:86px;font:700 13px "Chakra Petch",system-ui,sans-serif;color:#fff;background:rgba(10,8,30,.6);border:1px solid var(--line);padding:3px 10px;border-radius:999px;pointer-events:none}
 .gearcard{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border-radius:9px;padding:8px 10px}
 .gearcard .ic{width:34px;height:34px;border-radius:7px;flex:none}
@@ -281,7 +282,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.1.3</div>
+<div id="verTag">Update 2.1.4</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -363,7 +364,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.1.3 · Star Bits &amp; Pets</div>
+  <div id="verBig">Update 2.1.4 · Go-Karts!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -389,7 +390,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <button id="bSeed" class="btn ghost small" type="button">New galaxy</button>
     <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button>
     <button id="bLite" class="btn ghost small" type="button" title="Turns off shadows and glow effects, lowers the resolution and view distance so the game runs smoother on slower computers">Lag reducer: off</button></div>
-  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.1.3</span></div>
+  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.1.4</span></div>
 </div>
 
 <div id="invBox" class="sheet" hidden>
@@ -457,16 +458,17 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.3</span></header>
-    <div class="cardbody">
-      <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
-      <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.1.4</span></header>
+    <div class="cardbody" style="overflow:auto">
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
+        <button class="btn alt" id="bRace" type="button">🏁 Race Planet</button>
         <button class="btn alt" id="bLog" type="button">Mission Log (J)</button>
         <button class="btn ghost" id="bTitle" type="button">Title screen</button>
         <button class="btn ghost" id="bSkipTut" type="button" hidden>Skip tutorial</button>
       </div>
+      <div class="lbl">Difficulty</div><div class="diffPick"></div><div class="diffDesc sub"></div>
+      <div class="keys" id="pauseKeys" style="border:0;padding:0"></div>
     </div>
   </div>
 </div>

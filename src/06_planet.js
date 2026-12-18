@@ -74,6 +74,7 @@ function groundY(x, z) { x = Math.floor(x); z = Math.floor(z); for (let y = H - 
 const seeThrough = t => t === 0 || t === B.GLASS;
 
 function genWorld() {
+  if (P.p.race) { genRaceWorld(); return; } // 2.1.4
   const p = P.p, s = p.seed, th = p.theme, world = new Uint8Array(W * H * D), liq = LIQUID[th.key];
   // rolling ground + big smooth hills and mountains
   const baseH = (x, z) => 12 + (fbm3(x * 0.045, 1.7, z * 0.045, s, 4) - 0.5) * 18 + (fbm3(x * 0.014, 5.3, z * 0.014, s + 50, 2) - 0.5) * 16
@@ -587,18 +588,18 @@ function enterPlanet(p, landNormal) {
   P.crack = new THREE.Mesh(new THREE.CircleGeometry(0.22, 32), new THREE.MeshBasicMaterial({ color: '#5affc8', transparent: true, opacity: 0, depthTest: false, side: THREE.DoubleSide })); P.crack.renderOrder = 21; scene.add(P.crack);
   P.parts = makeParticles(scene); P.beam = makeBeam(scene);
   // monsters, boss, village, helpers
-  if (!p.earth) for (let i = 0; i < 16; i++) spawnMob(true);
+  if (!p.earth && !p.race) for (let i = 0; i < 16; i++) spawnMob(true);
   if (p.boss) setupVillage();
   spawnUltra();
   if (p.earth) setupEarth();
   spawnHelperFollowers(); spawnAnimals();
   // bookkeeping
-  if (!p.earth && !save.visited.includes(p.id)) { save.visited.push(p.id); toast(`New planet explored! (${save.visited.length}/${PLANETS.length})`, 'good'); if (allVisited()) setTimeout(() => toast('You finished every solar system! The Edge Gate is now OPEN.', 'gold'), 1500); }
+  if (!p.earth && !p.race && !save.visited.includes(p.id)) { save.visited.push(p.id); toast(`New planet explored! (${save.visited.length}/${PLANETS.length})`, 'good'); if (allVisited()) setTimeout(() => toast('You finished every solar system! The Edge Gate is now OPEN.', 'gold'), 1500); }
   writeSave();
   mode = 'planet'; $('spaceHud').hidden = true; $('planetHud').hidden = false; $('planetLbl').textContent = p.earth ? `Earth · Year 2964 · Relics ${save.relics.length}/${EARTH_RELICS.length}` : `${p.name} · ${p.theme.label} · Tier ${p.tier}`;
   ['mk1', 'mk2', 'mk3', 'mk4'].forEach(id => $(id).hidden = true);
   renderHotbar(); updateGearLine(); setMusicIntensity(1); SFX.land(); onResize(); setHelp();
-  if (p.earth) toast(`Welcome home to Earth! Explore the city, visit Space Inc. HQ and hunt for ${EARTH_RELICS.length} hidden relics. Your rocket on the launch pad takes you back to space.`, 'gold'); else
+  if (p.race) { } else if (p.earth) toast(`Welcome home to Earth! Explore the city, visit Space Inc. HQ and hunt for ${EARTH_RELICS.length} hidden relics. Your rocket on the launch pad takes you back to space.`, 'gold'); else
   toast(`Welcome to ${p.name}! Look for caves to find glowing ore. Hold left click to fire your mining laser, right click builds.`, 'gold');
 }
 function disposePlanet() {
@@ -680,7 +681,7 @@ void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosi
   return m;
 }
 function leavePlanet() {
-  const p = P.p, n = P.landNormal; fadeTo(() => { disposePlanet(); if (p.earth) launchFromEarth(); else launchFromPlanet(p, n); enterSpaceMode(); toast(p.earth ? 'Liftoff from Space Inc.! Fly through the Edge Gate anytime to come home.' : 'Liftoff! Back to space.'); });
+  const p = P.p, n = P.landNormal; fadeTo(() => { disposePlanet(); if (p.earth || p.race) launchFromEarth(); else launchFromPlanet(p, n); enterSpaceMode(); toast(p.earth ? 'Liftoff from Space Inc.! Fly through the Edge Gate anytime to come home.' : 'Liftoff! Back to space.'); });
 }
 
 /* ---------- held tool ---------- */
@@ -812,9 +813,11 @@ function climbOut() {
 function movePlayer(dt) {
   const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   const sp = (keys.ShiftLeft || keys.ShiftRight ? 7.6 : 5.2) * (PL.swimming ? 0.75 : 1);
+  const kt = KART.on ? kartSteer(dt, f, s) : null; // 2.1.4: driving a go-kart
   const sinY = Math.sin(PL.yaw), cosY = Math.cos(PL.yaw);
   let tx = (-sinY * f + cosY * s), tz = (-cosY * f - sinY * s); const l = Math.hypot(tx, tz) || 1; tx = tx / l * sp * (f || s ? 1 : 0); tz = tz / l * sp * (f || s ? 1 : 0);
-  const k = PL.onGround ? 14 : 4; PL.vel.x = damp(PL.vel.x, tx, k, dt); PL.vel.z = damp(PL.vel.z, tz, k, dt);
+  if (kt) { tx = kt[0]; tz = kt[1]; }
+  const k = kt ? 40 : PL.onGround ? 14 : 4; PL.vel.x = damp(PL.vel.x, tx, k, dt); PL.vel.z = damp(PL.vel.z, tz, k, dt);
   const g = P.p.theme.grav;
   // swimming: in a liquid you float, Space swims up, Ctrl / Q swims down, and W swims the way you look
   PL.swimming = !!(P.liq && PL.pos.y < P.liq.y - 0.35);
@@ -838,7 +841,7 @@ function movePlayer(dt) {
     PL.pos.z += PL.vel.z * h; if (collides(PL.pos.x, PL.pos.y, PL.pos.z)) { if (canStep && !collides(PL.pos.x, PL.pos.y + 1.05, PL.pos.z)) { PL.pos.y += 1.05; PL.stepT = 0.12; } else { PL.pos.z -= PL.vel.z * h; PL.vel.z = 0; } }
     PL.pos.y += PL.vel.y * h; if (collides(PL.pos.x, PL.pos.y, PL.pos.z)) { PL.pos.y -= PL.vel.y * h; if (PL.vel.y < 0) PL.onGround = true; PL.vel.y = 0; }
   }
-  PL.wasGround = PL.onGround;
+  PL.wasGround = PL.onGround; if (KART.on) kartBump();
   if (PL.pos.y < -5) { PL.pos.set(P.spawn.x + 2, P.spawn.y + 1, P.spawn.z + 2); PL.vel.set(0, 0, 0); }
   // liquids
   PL.inLiquid = P.liq && PL.pos.y < P.liq.y - 0.2;

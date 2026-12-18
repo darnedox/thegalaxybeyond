@@ -52,7 +52,7 @@ function updateMobs(dt, time) {
     if (chase && d < 1.4 && Math.abs(dy) < 1.8 && m.atkCD <= 0) { m.atkCD = 1.1; hurtPlayer(m.dmg, `A ${P.p.theme.mob.name} bit you!`); _v.set(dx, 0, dz).normalize(); PL.vel.addScaledVector(_v, 6); PL.vel.y = 3.5; }
   }
   P.spawnT -= dt;
-  if (P.spawnT <= 0 && !P.p.earth) { P.spawnT = 6; if (P.mobs.filter(m => !m.dead).length < 18) spawnMob(false); }
+  if (P.spawnT <= 0 && !P.p.earth && !P.p.race) { P.spawnT = 6; if (P.mobs.filter(m => !m.dead).length < 18) spawnMob(false); }
 }
 
 /* ---------- aiming and damage ---------- */
