@@ -15,7 +15,8 @@ const KART_COLORS = [
   { id: 'purple', name: 'Galaxy purple', hex: '#a65aff', price: 20 },
   { id: 'gold', name: 'Gold', hex: '#ffcf3a', price: 50 },
 ];
-const raceLaps = () => (P && P.p.race && RACE_TRACKS[P.p.track].laps) || 3; // 2.1.7: laps per track, so every race takes 4+ minutes
+const raceLaps = () => save.raceMode === 5 ? 5 : ((P && P.p.race && RACE_TRACKS[P.p.track].laps) || 3); // 2.1.7: laps per track (4+ min races); 2.1.8: 5 lap mode
+const raceKey = id => save.raceMode === 5 ? id + '_5' : id; // 5 lap mode keeps its own best times
 const KART = { on: false, v: 0, P: null };
 
 function kartInit() {
@@ -26,7 +27,7 @@ function kartInit() {
   const hud = document.createElement('div'); hud.id = 'raceHud'; hud.hidden = true; $('planetHud').appendChild(hud);
   $('bRace').addEventListener('click', goRacePlanet);
   if (!SHEETS.includes('raceBox')) SHEETS.push('raceBox');
-  $('raceBox').addEventListener('click', e => { const b = e.target.closest('[data-trk]'); if (b) raceGo(+b.dataset.trk); if (e.target.closest('.close')) { hideSheet('raceBox'); requestLock(); } });
+  $('raceBox').addEventListener('click', e => { const m = e.target.closest('[data-rmode]'); if (m) { save.raceMode = +m.dataset.rmode; writeSave(); openRacePicker(); if (P && P.p.race && P.race.run) raceStart(); return; } const b = e.target.closest('[data-trk]'); if (b) raceGo(+b.dataset.trk); if (e.target.closest('.close')) { hideSheet('raceBox'); requestLock(); } });
 }
 function kartColIdx() { return Math.max(0, KART_COLORS.findIndex(c => c.id === save.kartCol)); }
 
@@ -161,9 +162,11 @@ function goRacePlanet() {
 }
 function openRacePicker() {
   const box = $('raceBox'); if (!box) return;
+  const five = save.raceMode === 5;
+  box.querySelectorAll('[data-rmode]').forEach(b => b.classList.toggle('on', +b.dataset.rmode === (five ? 5 : 0)));
   box.querySelector('.list').innerHTML = RACE_TRACKS.map((t, i) => {
-    const best = save.raceBests[t.id], here = P && P.p.race && P.p.track === i;
-    return `<div class="rec"><span style="font-size:26px">${t.icon}</span><div class="info"><div class="nm">${t.name}${here ? ' <span class="good">you are here</span>' : ''}</div><div class="ds">${t.desc}</div><div class="cost">${t.laps} laps · ${best ? '🏆 Best ' + fmtRace(best) : 'No best time yet'}</div></div><button class="btn" type="button" data-trk="${i}">${here ? 'Restart' : 'Race!'}</button></div>`;
+    const best = save.raceBests[raceKey(t.id)], here = P && P.p.race && P.p.track === i;
+    return `<div class="rec"><span style="font-size:26px">${t.icon}</span><div class="info"><div class="nm">${t.name}${here ? ' <span class="good">you are here</span>' : ''}</div><div class="ds">${t.desc}</div><div class="cost">${five ? 5 : t.laps} laps · ${best ? '🏆 Best ' + fmtRace(best) : 'No best time yet'}</div></div><button class="btn" type="button" data-trk="${i}">${here ? 'Restart' : 'Race!'}</button></div>`;
   }).join('');
   showSheet('raceBox');
 }
@@ -249,7 +252,7 @@ function raceStart() { // put you in a kart just behind the start line, facing t
   PL.pos.set(s.x, RACE_G + Math.round(s.y) + 1.05, s.z); PL.vel.set(0, 0, 0); PL.yaw = Math.atan2(-s.dx, -s.dz); PL.pitch = -0.15;
   P.race = { lap: 0, t: 0, run: false, sec: 7, cps: new Set(), wrongT: 0, i: T.S.length - 12 };
   KART.on = true; KART.v = 0; PL.third = true; padsBuild();
-  const best = save.raceBests[RACE_TRACKS[P.p.track].id];
+  const best = save.raceBests[raceKey(RACE_TRACKS[P.p.track].id)];
   banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${raceLaps()} laps! Hit the jump pads to fly over the gaps. ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
 }
 const fmtRace = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
@@ -280,7 +283,7 @@ function raceTick(dt) {
           if (!R.run) { R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); banner('GO!', `Lap 1 of ${raceLaps()}`, 1200); raceMusicStart(); }
           else if (R.cps.size >= RACE_SECS - 4) {
             if (R.lap >= raceLaps()) {
-              const id = RACE_TRACKS[P.p.track].id, t = R.t, old = save.raceBests[id], best = !old || t < old; if (best) { save.raceBests[id] = t; writeSave(); }
+              const id = raceKey(RACE_TRACKS[P.p.track].id), t = R.t, old = save.raceBests[id], best = !old || t < old; if (best) { save.raceBests[id] = t; writeSave(); }
               SFX.win(); banner(best ? '🏆 NEW BEST TIME!' : '🏁 Finish!', `${fmtRace(t)}${best ? '' : ' · best ' + fmtRace(old)}. Drive through the line again to race again!`, 5000);
               R.run = false; R.lap = 0;
             } else { R.lap++; SFX.orb(); banner(R.lap === raceLaps() ? 'Final lap!' : `Lap ${R.lap} of ${raceLaps()}`, fmtRace(R.t), 1300); }
@@ -291,7 +294,7 @@ function raceTick(dt) {
       R.sec = sec;
     }
   }
-  const best = save.raceBests[RACE_TRACKS[P.p.track].id];
+  const best = save.raceBests[raceKey(RACE_TRACKS[P.p.track].id)];
   $('raceHud').innerHTML = (R.run ? `🏁 Lap <b>${R.lap}/${raceLaps()}</b> · <b>${fmtRace(R.t)}</b>` : `🏁 Drive through the checkered line to start`) + (best ? ` · best ${fmtRace(best)}` : '');
 }
 
