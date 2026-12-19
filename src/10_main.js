@@ -60,7 +60,7 @@ addEventListener('keydown', e => {
   if (c === 'KeyE' && mode === 'planet' && P && P.p.earth) { if (talkToNpc()) return; }
   if (c === 'KeyE' && mode === 'planet' && P && !uiOpen()) { if (feedWolf()) return; }
   if (c === 'KeyU' && mode === 'planet') { if (!climbOut()) toast('Press U when you are stuck underground to climb out.'); return; }
-  if (c === 'KeyV') { if (mode === 'planet') PL.third = !PL.third; else if (mode === 'space') { cockpit = !cockpit; toast(cockpit ? 'Cockpit view' : 'Chase view'); } }
+  if (c === 'KeyV') { if (mode === 'planet') { if (!PL.third) { PL.third = true; PL.front = false; toast('3rd person (behind)'); } else if (!PL.front) { PL.front = true; toast('3rd person (front): see your outfit!'); } else { PL.third = false; PL.front = false; toast('1st person'); } } else if (mode === 'space') { cockpit = !cockpit; toast(cockpit ? 'Cockpit view' : 'Chase view'); } }
   if (c === 'KeyR' && mode === 'planet') { radioShip(); return; }
   if (c === 'KeyL') {
     if (mode === 'space' && nearest && nearestDist < nearest.radius * 0.9 + 90) openLandCard(nearest);

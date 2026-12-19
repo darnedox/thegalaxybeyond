@@ -22,6 +22,7 @@ const mineralBits = id => MINERALS[id].tier; // 2.1.1: tier 1 = 1 Star Bit ... t
 let shopTab = 'trade';
 
 function shopInit() {
+  outfitsInit();
   if (!SHEETS.includes('shopBox')) SHEETS.push('shopBox');
   save.bits = Math.max(0, save.bits | 0); save.bombs = Math.max(0, save.bombs | 0);
   if (!Array.isArray(save.hats)) save.hats = [];
@@ -31,7 +32,7 @@ function shopInit() {
   const chip = document.createElement('div'); chip.id = 'bombChip'; chip.hidden = true; $('planetHud').appendChild(chip);
   $('shopClose').addEventListener('click', () => { hideSheet('shopBox'); requestLock(); });
   document.querySelectorAll('#shopBox .tab').forEach(t => t.addEventListener('click', () => { shopTab = t.dataset.tab; renderShop(); }));
-  $('shopBody').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) shopAction(b.dataset.act); });
+  $('shopBody').addEventListener('click', e => { if (outfitColorClick(e)) return; const b = e.target.closest('[data-act]'); if (b && !b.disabled) shopAction(b.dataset.act); });
   $('bShop').addEventListener('click', () => { if ((mode === 'space' || mode === 'planet') && !uiOpen()) openShop(); });
 }
 function openShop(tab) { if (tab) shopTab = tab; renderShop(); showSheet('shopBox'); }
@@ -52,7 +53,7 @@ function renderShop() {
       <h4>Hats</h4><div class="sub">Buy a hat once, then wear it any time. Friends in your lobby see it too! (Press V on a planet to see yourself.)</div>
       ${HATS.map(h => { const own = save.hats.includes(h.id);
         return `<div class="rec"><span style="font-size:22px">${h.icon}</span><div class="info"><div class="nm">${h.name}${worn === h.id ? ' <span class="good">wearing</span>' : ''}</div>${own ? '' : `<div class="cost">✦ ${h.price}</div>`}</div>${own ? btn(`hat:${worn === h.id ? '' : h.id}`, worn === h.id ? 'Take off' : 'Wear', true) : btn(`buyhat:${h.id}`, 'Buy', save.bits >= h.price)}</div>`; }).join('')}
-      ${kartShopHtml()}${carShopHtml()}
+      ${kartShopHtml()}${carShopHtml()}${outfitShopHtml()}
       <h4>Big head</h4>
       <div class="rec"><span style="font-size:22px">🗿</span><div class="info"><div class="nm">Enlarged head${save.bigOn ? ' <span class="good">on</span>' : ''}</div><div class="ds">Make your head HUGE.</div>${save.bigOwned ? '' : `<div class="cost">✦ ${BIG_HEAD_PRICE}</div>`}</div>${save.bigOwned ? btn('big', save.bigOn ? 'Shrink back' : 'Make it big', true) : btn('buybig', 'Buy', save.bits >= BIG_HEAD_PRICE)}</div>`;
   } else B_.innerHTML = petShopHtml();
@@ -67,7 +68,7 @@ function shopAction(act) {
   else if (a === 'hat') { save.hat = b && save.hats.includes(b) ? b : ''; SFX.place(); }
   else if (a === 'buybig') { if (save.bits < BIG_HEAD_PRICE || save.bigOwned) return; save.bits -= BIG_HEAD_PRICE; save.bigOwned = save.bigOn = true; SFX.win(); toast('BIG HEAD MODE! Press V on a planet to see it.', 'gold'); }
   else if (a === 'big') { save.bigOn = !save.bigOn; SFX.place(); }
-  else if (!petShopAction(a, b, c) && !kartShopAction(a, b) && !carShopAction(a, b)) return;
+  else if (!petShopAction(a, b, c) && !kartShopAction(a, b) && !carShopAction(a, b) && !outfitShopAction(a, b, c)) return;
   renderShop(); writeSave(); updateStats();
 }
 
@@ -178,8 +179,8 @@ let shopUiT = 0;
 function shopTick(dt) {
   if (mode === 'planet' && P) {
     updateBombs(dt); updateFlashes(dt);
-    if (PL.model) { applyCos(PL.model, save.hat, save.bigOn); spinHat(PL.model, dt); }
-    for (const [, r] of P.remote) { const co = r.st.co || [-1, 0]; applyCos(r.g, HATS[co[0]] ? HATS[co[0]].id : '', co[1]); spinHat(r.g, dt); }
+    if (PL.model) { applyCos(PL.model, save.hat, save.bigOn); spinHat(PL.model, dt); applyOutfit(PL.model, outfitState()); }
+    for (const [, r] of P.remote) { const co = r.st.co || [-1, 0]; applyCos(r.g, HATS[co[0]] ? HATS[co[0]].id : '', co[1]); spinHat(r.g, dt); applyOutfit(r.g, r.st.of); }
     petsTick(dt);
   } else if (mode === 'space') shipPetsTick(dt);
   shopUiT -= dt;

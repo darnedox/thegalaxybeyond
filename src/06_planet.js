@@ -895,12 +895,12 @@ function updatePlanet(dt, time) {
   // from every block (camClear) and never ends up inside a wall where you could see through it
   let camBack = 0;
   if (PL.third) {
-    const back = tmpA.copy(look).multiplyScalar(-1).add(_camUp).normalize(), want = 4.55, hit = raycastVoxel(eye, back, want);
+    const back = tmpA.copy(look).multiplyScalar(PL.front ? 1 : -1).add(_camUp).normalize(), want = 4.55, hit = raycastVoxel(eye, back, want); // 2.2.3: PL.front = camera in front, looking back at you
     camBack = hit ? Math.max(0, hit.t - CAM_GAP) : want;
     camT.copy(eye).addScaledVector(back, camBack);
   } else camT.copy(eye);
   camClear(camT, eye);
-  fpsCam.position.copy(camT);
+  fpsCam.position.copy(camT); if (PL.third && PL.front) fpsCam.lookAt(eye);
   const camUnder = P.liq && fpsCam.position.y < P.liq.y;
   if (camUnder !== P.camUnder) { P.camUnder = camUnder; if (camUnder) { const fg = P.scene.fog; P.fogSave = P.fogSave || [fg.color.clone(), fg.near, fg.far]; fg.color.set(shade(P.liq.color, 0.55)); fg.near = 1; fg.far = P.liq.dmg ? 8 : 22; const ut = $('underTint'); ut.style.background = P.liq.color; ut.hidden = false; } else if (P.fogSave) { const fg = P.scene.fog; fg.color.copy(P.fogSave[0]); fg.near = P.fogSave[1]; fg.far = P.fogSave[2]; $('underTint').hidden = true; } }
   PL.model.visible = PL.third && camBack > 0.9; PL.model.position.copy(PL.pos); PL.model.rotation.y = PL.yaw + Math.PI;

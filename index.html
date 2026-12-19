@@ -282,7 +282,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.2.2</div>
+<div id="verTag">Update 2.2.3</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -364,7 +364,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.2 · Longer races!</div>
+  <div id="verBig">Update 2.2.3 · Outfits!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -390,7 +390,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <button id="bSeed" class="btn ghost small" type="button">New galaxy</button>
     <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button>
     <button id="bLite" class="btn ghost small" type="button" title="Turns off shadows and glow effects, lowers the resolution and view distance so the game runs smoother on slower computers">Lag reducer: off</button></div>
-  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo, "Hyperspin" by Waterflame. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.2.2</span></div>
+  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction" and "Epilogue" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo, "Hyperspin" by Waterflame. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.2.3</span></div>
 </div>
 
 <div id="invBox" class="sheet" hidden>
@@ -458,7 +458,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.2</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.3</span></header>
     <div class="cardbody" style="overflow:auto">
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
@@ -4038,12 +4038,12 @@ function updatePlanet(dt, time) {
   // from every block (camClear) and never ends up inside a wall where you could see through it
   let camBack = 0;
   if (PL.third) {
-    const back = tmpA.copy(look).multiplyScalar(-1).add(_camUp).normalize(), want = 4.55, hit = raycastVoxel(eye, back, want);
+    const back = tmpA.copy(look).multiplyScalar(PL.front ? 1 : -1).add(_camUp).normalize(), want = 4.55, hit = raycastVoxel(eye, back, want); // 2.2.3: PL.front = camera in front, looking back at you
     camBack = hit ? Math.max(0, hit.t - CAM_GAP) : want;
     camT.copy(eye).addScaledVector(back, camBack);
   } else camT.copy(eye);
   camClear(camT, eye);
-  fpsCam.position.copy(camT);
+  fpsCam.position.copy(camT); if (PL.third && PL.front) fpsCam.lookAt(eye);
   const camUnder = P.liq && fpsCam.position.y < P.liq.y;
   if (camUnder !== P.camUnder) { P.camUnder = camUnder; if (camUnder) { const fg = P.scene.fog; P.fogSave = P.fogSave || [fg.color.clone(), fg.near, fg.far]; fg.color.set(shade(P.liq.color, 0.55)); fg.near = 1; fg.far = P.liq.dmg ? 8 : 22; const ut = $('underTint'); ut.style.background = P.liq.color; ut.hidden = false; } else if (P.fogSave) { const fg = P.scene.fog; fg.color.copy(P.fogSave[0]); fg.near = P.fogSave[1]; fg.far = P.fogSave[2]; $('underTint').hidden = true; } }
   PL.model.visible = PL.third && camBack > 0.9; PL.model.position.copy(PL.pos); PL.model.rotation.y = PL.yaw + Math.PI;
@@ -5926,6 +5926,7 @@ const mineralBits = id => MINERALS[id].tier; // 2.1.1: tier 1 = 1 Star Bit ... t
 let shopTab = 'trade';
 
 function shopInit() {
+  outfitsInit();
   if (!SHEETS.includes('shopBox')) SHEETS.push('shopBox');
   save.bits = Math.max(0, save.bits | 0); save.bombs = Math.max(0, save.bombs | 0);
   if (!Array.isArray(save.hats)) save.hats = [];
@@ -5935,7 +5936,7 @@ function shopInit() {
   const chip = document.createElement('div'); chip.id = 'bombChip'; chip.hidden = true; $('planetHud').appendChild(chip);
   $('shopClose').addEventListener('click', () => { hideSheet('shopBox'); requestLock(); });
   document.querySelectorAll('#shopBox .tab').forEach(t => t.addEventListener('click', () => { shopTab = t.dataset.tab; renderShop(); }));
-  $('shopBody').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) shopAction(b.dataset.act); });
+  $('shopBody').addEventListener('click', e => { if (outfitColorClick(e)) return; const b = e.target.closest('[data-act]'); if (b && !b.disabled) shopAction(b.dataset.act); });
   $('bShop').addEventListener('click', () => { if ((mode === 'space' || mode === 'planet') && !uiOpen()) openShop(); });
 }
 function openShop(tab) { if (tab) shopTab = tab; renderShop(); showSheet('shopBox'); }
@@ -5956,7 +5957,7 @@ function renderShop() {
       <h4>Hats</h4><div class="sub">Buy a hat once, then wear it any time. Friends in your lobby see it too! (Press V on a planet to see yourself.)</div>
       ${HATS.map(h => { const own = save.hats.includes(h.id);
         return `<div class="rec"><span style="font-size:22px">${h.icon}</span><div class="info"><div class="nm">${h.name}${worn === h.id ? ' <span class="good">wearing</span>' : ''}</div>${own ? '' : `<div class="cost">✦ ${h.price}</div>`}</div>${own ? btn(`hat:${worn === h.id ? '' : h.id}`, worn === h.id ? 'Take off' : 'Wear', true) : btn(`buyhat:${h.id}`, 'Buy', save.bits >= h.price)}</div>`; }).join('')}
-      ${kartShopHtml()}${carShopHtml()}
+      ${kartShopHtml()}${carShopHtml()}${outfitShopHtml()}
       <h4>Big head</h4>
       <div class="rec"><span style="font-size:22px">🗿</span><div class="info"><div class="nm">Enlarged head${save.bigOn ? ' <span class="good">on</span>' : ''}</div><div class="ds">Make your head HUGE.</div>${save.bigOwned ? '' : `<div class="cost">✦ ${BIG_HEAD_PRICE}</div>`}</div>${save.bigOwned ? btn('big', save.bigOn ? 'Shrink back' : 'Make it big', true) : btn('buybig', 'Buy', save.bits >= BIG_HEAD_PRICE)}</div>`;
   } else B_.innerHTML = petShopHtml();
@@ -5971,7 +5972,7 @@ function shopAction(act) {
   else if (a === 'hat') { save.hat = b && save.hats.includes(b) ? b : ''; SFX.place(); }
   else if (a === 'buybig') { if (save.bits < BIG_HEAD_PRICE || save.bigOwned) return; save.bits -= BIG_HEAD_PRICE; save.bigOwned = save.bigOn = true; SFX.win(); toast('BIG HEAD MODE! Press V on a planet to see it.', 'gold'); }
   else if (a === 'big') { save.bigOn = !save.bigOn; SFX.place(); }
-  else if (!petShopAction(a, b, c) && !kartShopAction(a, b) && !carShopAction(a, b)) return;
+  else if (!petShopAction(a, b, c) && !kartShopAction(a, b) && !carShopAction(a, b) && !outfitShopAction(a, b, c)) return;
   renderShop(); writeSave(); updateStats();
 }
 
@@ -6082,8 +6083,8 @@ let shopUiT = 0;
 function shopTick(dt) {
   if (mode === 'planet' && P) {
     updateBombs(dt); updateFlashes(dt);
-    if (PL.model) { applyCos(PL.model, save.hat, save.bigOn); spinHat(PL.model, dt); }
-    for (const [, r] of P.remote) { const co = r.st.co || [-1, 0]; applyCos(r.g, HATS[co[0]] ? HATS[co[0]].id : '', co[1]); spinHat(r.g, dt); }
+    if (PL.model) { applyCos(PL.model, save.hat, save.bigOn); spinHat(PL.model, dt); applyOutfit(PL.model, outfitState()); }
+    for (const [, r] of P.remote) { const co = r.st.co || [-1, 0]; applyCos(r.g, HATS[co[0]] ? HATS[co[0]].id : '', co[1]); spinHat(r.g, dt); applyOutfit(r.g, r.st.of); }
     petsTick(dt);
   } else if (mode === 'space') shipPetsTick(dt);
   shopUiT -= dt;
@@ -7293,6 +7294,114 @@ function garageCustomClick(e) {
   if (GARAGE.parked && GARAGE.parked.P === P) { const pk = GARAGE.parked; parkAt(pk.ride, pk.x, pk.y, pk.z, pk.yaw); } // repaint the parked car too
   queueSave(); if (typeof renderShopBits === 'function') renderShopBits(); NET.sendT = 0; openGarage(); return true;
 }
+/* ================= 2.2.3: OUTFITS (shirts and pants) =================
+   Bought once in the Star Bits Shop (K) like hats, worn over your character skin. Friends see them.
+   Save: shirts [ids], pants [ids], shirt, pant (id or ''), shirtCol, pantCol (color ids). Net: of = [shirt, pant, shirtCol, pantCol] numbers. */
+const SHIRTS = [
+  { id: 'tee', name: 'T-shirt', icon: '👕', price: 20, col: 'red', sleeve: 0.2 },
+  { id: 'hoodie', name: 'Hoodie', icon: '🧥', price: 45, col: 'gray', sleeve: 0.44, hood: true, pocket: true },
+  { id: 'jacket', name: 'Space jacket', icon: '🚀', price: 70, col: 'silver', sleeve: 0.44, shiny: true, zip: true, collar: true },
+  { id: 'tux', name: 'Tuxedo top', icon: '🤵', price: 80, col: 'black', sleeve: 0.44, tux: true },
+  { id: 'jersey', name: 'Sports jersey', icon: '🎽', price: 50, col: 'blue', sleeve: 0.16, number: true },
+  { id: 'tiedye', name: 'Tie-dye shirt', icon: '🌈', price: 40, col: 'pink', sleeve: 0.2, tiedye: true },
+];
+const PANTS = [
+  { id: 'jeans', name: 'Jeans', icon: '👖', price: 30, col: 'denim', len: 0.5, seams: true },
+  { id: 'shorts', name: 'Shorts', icon: '🩳', price: 20, col: 'khaki', len: 0.2 },
+  { id: 'cargo', name: 'Cargo pants', icon: '🪖', price: 45, col: 'green', len: 0.5, pockets: true },
+  { id: 'track', name: 'Track pants', icon: '🏃', price: 40, col: 'black', len: 0.5, stripes: true },
+  { id: 'armor', name: 'Armored space pants', icon: '🛡️', price: 75, col: 'silver', len: 0.5, plates: true, shiny: true },
+];
+const CLOTH_COLORS = [
+  { id: 'red', name: 'Red', hex: '#e0303a' }, { id: 'orange', name: 'Orange', hex: '#ff8a2a' }, { id: 'yellow', name: 'Yellow', hex: '#ffd23a' },
+  { id: 'green', name: 'Green', hex: '#4a9a4a' }, { id: 'blue', name: 'Blue', hex: '#2a6aff' }, { id: 'purple', name: 'Purple', hex: '#8a4aff' },
+  { id: 'pink', name: 'Pink', hex: '#ff6ac0' }, { id: 'white', name: 'White', hex: '#f2f2f6' }, { id: 'gray', name: 'Gray', hex: '#7a7e88' },
+  { id: 'black', name: 'Black', hex: '#1e1e26' }, { id: 'denim', name: 'Denim', hex: '#3a5a9a' }, { id: 'khaki', name: 'Khaki', hex: '#c8b07a' },
+  { id: 'silver', name: 'Silver', hex: '#c8d0dc' }, { id: 'gold', name: 'Gold', hex: '#ffcf3a' },
+];
+const colHex = id => (CLOTH_COLORS.find(c => c.id === id) || CLOTH_COLORS[0]).hex;
+function outfitsInit() {
+  for (const k of ['shirts', 'pants']) if (!Array.isArray(save[k])) save[k] = [];
+  if (!save.shirts.includes(save.shirt)) save.shirt = ''; if (!save.pants.includes(save.pant)) save.pant = '';
+  if (typeof save.shirtCols !== 'object' || !save.shirtCols) save.shirtCols = {}; if (typeof save.pantCols !== 'object' || !save.pantCols) save.pantCols = {};
+}
+const shirtCol = id => save.shirtCols[id] || (SHIRTS.find(s => s.id === id) || {}).col || 'red';
+const pantCol = id => save.pantCols[id] || (PANTS.find(s => s.id === id) || {}).col || 'denim';
+function outfitState() {
+  const si = SHIRTS.findIndex(s => s.id === save.shirt), pi = PANTS.findIndex(p => p.id === save.pant);
+  return [si, pi, si >= 0 ? CLOTH_COLORS.findIndex(c => c.id === shirtCol(save.shirt)) : 0, pi >= 0 ? CLOTH_COLORS.findIndex(c => c.id === pantCol(save.pant)) : 0];
+}
+
+/* ---------- textures ---------- */
+const CLOTH_TEX = new Map();
+function clothTex(kind, hex, extra) {
+  const key = kind + hex + (extra || ''); if (CLOTH_TEX.has(key)) return CLOTH_TEX.get(key);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = hex; x.fillRect(0, 0, 128, 128);
+  if (kind === 'tiedye') { for (let r = 90; r > 0; r -= 10) { x.fillStyle = `hsl(${(r * 4) % 360},90%,62%)`; x.beginPath(); for (let a = 0; a <= 64; a++) { const t = a / 64 * Math.PI * 2, rr = r + Math.sin(t * 6) * 6; x.lineTo(64 + Math.cos(t) * rr, 64 + Math.sin(t) * rr); } x.fill(); } }
+  if (kind === 'jersey') { x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(0, 0, 128, 10); x.font = 'bold 54px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(extra), 96, 70); x.fillText(String(extra), 32, 70); }
+  if (kind === 'denim') { for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.08})`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 1); } }
+  const t = new THREE.CanvasTexture(cv); CLOTH_TEX.set(key, t); return t;
+}
+function clothMat(hex, o = {}) {
+  const m = o.map ? new THREE.MeshStandardMaterial({ color: '#ffffff', map: o.map, roughness: 0.75 }) : stdMat(hex, o.shiny ? { metalness: 0.6, roughness: 0.25 } : { roughness: 0.8 });
+  return o.map || o.shiny ? m : itemSurface(m, 'fabric');
+}
+
+/* ---------- putting clothes on a hero model ---------- */
+function applyOutfit(g, of) {
+  if (!g) return; const u = g.userData; if (!u.head || !u.armL) return;
+  const sig = (of || []).join(','); if (u.outfitSig === sig) return; u.outfitSig = sig;
+  (u.outfit || []).forEach(o => o.parent && o.parent.remove(o)); u.outfit = [];
+  const add = (parent, o) => { parent.add(o); u.outfit.push(o); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); return o; };
+  const S = of && SHIRTS[of[0]], Pn = of && PANTS[of[1]];
+  if (S) {
+    const hex = (CLOTH_COLORS[of[2]] || CLOTH_COLORS[0]).hex;
+    const body = clothMat(hex, { shiny: S.shiny, map: S.tiedye ? clothTex('tiedye', hex) : S.number ? clothTex('jersey', hex, save.raceNum || 7) : null });
+    add(g, ball(body, 0.325, 0.37, 0.245, 0, 1.06, 0));
+    for (const a of [u.armL, u.armR]) add(a, limb(body, 0.102, S.sleeve));
+    if (S.hood) add(g, ball(body, 0.2, 0.12, 0.1, 0, 1.36, -0.2));
+    if (S.pocket) add(g, ball(clothMat(hex), 0.16, 0.07, 0.05, 0, 0.92, 0.215));
+    if (S.zip) add(g, ball(stdMat('#e8eef6', { metalness: 0.9, roughness: 0.2 }), 0.012, 0.3, 0.02, 0, 1.05, 0.245));
+    if (S.collar) add(g, (() => { const c = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.04, 8, 24), body); c.rotation.x = Math.PI / 2; c.position.y = 1.38; return c; })());
+    if (S.tux) { add(g, ball(stdMat('#f6f6f8', { roughness: 0.6 }), 0.1, 0.28, 0.04, 0, 1.08, 0.225)); add(g, ball(stdMat('#c81e2e', { roughness: 0.5 }), 0.09, 0.04, 0.03, 0, 1.33, 0.24)); }
+  }
+  if (Pn) {
+    const hex = (CLOTH_COLORS[of[3]] || CLOTH_COLORS[0]).hex, m = clothMat(hex, { shiny: Pn.shiny, map: Pn.seams ? clothTex('denim', hex) : null });
+    add(g, ball(m, 0.3, 0.16, 0.235, 0, 0.8, 0));
+    for (const l of [u.legL, u.legR]) {
+      add(l, limb(m, 0.13, Pn.len));
+      if (Pn.pockets) add(l, ball(clothMat(hex), 0.05, 0.08, 0.09, l === u.legL ? -0.12 : 0.12, -0.22, 0));
+      if (Pn.stripes) add(l, ball(stdMat('#ffffff', { roughness: 0.6 }), 0.02, 0.27, 0.02, l === u.legL ? -0.13 : 0.13, -0.26, 0));
+      if (Pn.plates) add(l, ball(stdMat('#8a94a6', { metalness: 0.85, roughness: 0.2 }), 0.1, 0.09, 0.06, 0, -0.32, 0.11));
+    }
+  }
+}
+
+/* ---------- shop section ---------- */
+function outfitShopHtml() {
+  const sec = (title, list, owned, cur, colOf, kind) => `<h4>${title}</h4>` + list.map(it => {
+    const own = save[owned].includes(it.id), on = save[cur] === it.id, c = colOf(it.id);
+    const colors = own ? `<div class="ds" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${CLOTH_COLORS.map(cc => `<button type="button" title="${cc.name}" data-ocol="${kind}:${it.id}:${cc.id}" style="width:18px;height:18px;border-radius:50%;border:${cc.id === c ? '2px solid #fff' : '1px solid #0006'};background:${cc.hex};padding:0;cursor:pointer"></button>`).join('')}</div>` : '';
+    return `<div class="rec"><span style="font-size:22px">${it.icon}</span><div class="info"><div class="nm">${it.name}${on ? ' <span class="good">wearing</span>' : ''}</div>${own ? colors : `<div class="cost">✦ ${it.price}</div>`}</div>${own ? btn(`owear:${kind}:${it.id}`, on ? 'Take off' : 'Wear', true) : btn(`obuy:${kind}:${it.id}`, 'Buy', save.bits >= it.price)}</div>`;
+  }).join('');
+  return `<h4 style="margin-top:10px">👕 Outfits</h4><div class="sub">Buy clothes once, then wear them any time and pick any color for free. Friends see your outfit!</div>`
+    + sec('Shirts', SHIRTS, 'shirts', 'shirt', shirtCol, 's') + sec('Pants', PANTS, 'pants', 'pant', pantCol, 'p');
+}
+function outfitShopAction(a, b, c) {
+  // a = obuy/owear, b = s|p, c = id  (colors use data-ocol, handled by outfitColorClick)
+  if (a !== 'obuy' && a !== 'owear') return false;
+  const shirt = b === 's', list = shirt ? SHIRTS : PANTS, it = list.find(x => x.id === c); if (!it) return false;
+  const owned = shirt ? 'shirts' : 'pants', cur = shirt ? 'shirt' : 'pant';
+  if (a === 'obuy') { if (save[owned].includes(it.id) || save.bits < it.price) return false; save.bits -= it.price; save[owned].push(it.id); save[cur] = it.id; SFX.win(); toast(`${it.icon} You got the ${it.name}! Pick a color below it.`, 'gold'); return true; }
+  if (!save[owned].includes(it.id)) return false; save[cur] = save[cur] === it.id ? '' : it.id; SFX.place(); return true;
+}
+function outfitColorClick(e) {
+  const t = e.target.closest('[data-ocol]'); if (!t) return false;
+  const [k, id, col] = t.dataset.ocol.split(':'); if (!CLOTH_COLORS.some(c => c.id === col)) return true;
+  if (k === 's' && save.shirts.includes(id)) { save.shirtCols[id] = col; save.shirt = id; } else if (k === 'p' && save.pants.includes(id)) { save.pantCols[id] = col; save.pant = id; } else return true;
+  SFX.place(); queueSave(); NET.sendT = 0; renderShop(); return true;
+}
 /* ================= UI: toasts, HUD, crafting, runic table, ship parts, map, title ================= */
 const GEAR_NAMES = { tool: 'mining laser', weapon: 'sword', armor: 'armor' };
 const GEAR_COST = { tool: 3, weapon: 4, armor: 6 };
@@ -7467,7 +7576,7 @@ function updateStats() {
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
 const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>K</kbd> Star Bits Shop<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
-const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>Y</kbd> <b>garage</b>: spawn your go-kart or supercar, <kbd>E</kbd> to get in, <kbd>Y</kbd> to park (Shift boost) · Race Planet: pause menu<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
+const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> camera: 1st person / behind / front<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>Y</kbd> <b>garage</b>: spawn your go-kart or supercar, <kbd>E</kbd> to get in, <kbd>Y</kbd> to park (Shift boost) · Race Planet: pause menu<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
 function setHelp() { $('help').innerHTML = mode === 'planet' ? HELP_PLANET : HELP_SPACE; }
 
 /* ---------- title screen ---------- */
@@ -7599,7 +7708,7 @@ function netBadge() {
   b.hidden = false; b.textContent = NET.peers.size ? `Lobby ${NET.code} · connected · ${NET.peers.size + 1} players` : `Lobby ${NET.code} · waiting for friends…`;
 }
 function myState() {
-  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState(), kt: kartState(), dc: decalState() };
+  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState(), kt: kartState(), dc: decalState(), of: outfitState() };
   if (mode === 'planet' && P) { Object.assign(s, { p: P.p.id, x: +PL.pos.x.toFixed(2), y: +PL.pos.y.toFixed(2), z: +PL.pos.z.toFixed(2), ry: +PL.yaw.toFixed(2), hp: Math.round(PL.hp), mv: +Math.hypot(PL.vel.x, PL.vel.z).toFixed(1) }); }
   else { const q = ship.g.quaternion, p = ship.g.position; Object.assign(s, { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)] }); }
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
@@ -7620,6 +7729,7 @@ function cleanState(st) {
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];
   out.c = Array.isArray(st.c) ? st.c.slice(0, 4).filter(c => c && typeof c === 'object').map(c => ({ s: num(c.s), m: String(c.m || '').slice(0, CHAT_MAX) })) : [];
   out.dc = Array.isArray(st.dc) ? [clamp(num(st.dc[0]) | 0, 0, (1 << DECALS.length) - 1), clamp(num(st.dc[1]) | 0, 0, 99), clamp(num(st.dc[2]) | 0, 0, GLOWS.length - 1), clamp(num(st.dc[3]) | 0, 0, WHEELS.length - 1)] : [0, 0, 0, 0];
+  out.of = Array.isArray(st.of) ? [clamp(num(st.of[0]) | 0, -1, SHIRTS.length - 1), clamp(num(st.of[1]) | 0, -1, PANTS.length - 1), clamp(num(st.of[2]) | 0, 0, CLOTH_COLORS.length - 1), clamp(num(st.of[3]) | 0, 0, CLOTH_COLORS.length - 1)] : [-1, -1, 0, 0];
   partyNetClean(st, out);
   return out;
 }
@@ -8045,7 +8155,7 @@ addEventListener('keydown', e => {
   if (c === 'KeyE' && mode === 'planet' && P && P.p.earth) { if (talkToNpc()) return; }
   if (c === 'KeyE' && mode === 'planet' && P && !uiOpen()) { if (feedWolf()) return; }
   if (c === 'KeyU' && mode === 'planet') { if (!climbOut()) toast('Press U when you are stuck underground to climb out.'); return; }
-  if (c === 'KeyV') { if (mode === 'planet') PL.third = !PL.third; else if (mode === 'space') { cockpit = !cockpit; toast(cockpit ? 'Cockpit view' : 'Chase view'); } }
+  if (c === 'KeyV') { if (mode === 'planet') { if (!PL.third) { PL.third = true; PL.front = false; toast('3rd person (behind)'); } else if (!PL.front) { PL.front = true; toast('3rd person (front): see your outfit!'); } else { PL.third = false; PL.front = false; toast('1st person'); } } else if (mode === 'space') { cockpit = !cockpit; toast(cockpit ? 'Cockpit view' : 'Chase view'); } }
   if (c === 'KeyR' && mode === 'planet') { radioShip(); return; }
   if (c === 'KeyL') {
     if (mode === 'space' && nearest && nearestDist < nearest.radius * 0.9 + 90) openLandCard(nearest);

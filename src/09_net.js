@@ -10,7 +10,7 @@ function netBadge() {
   b.hidden = false; b.textContent = NET.peers.size ? `Lobby ${NET.code} · connected · ${NET.peers.size + 1} players` : `Lobby ${NET.code} · waiting for friends…`;
 }
 function myState() {
-  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState(), kt: kartState(), dc: decalState() };
+  const s = { n: save.name || 'Pilot', u: myUid(), g: GALAXY_SEED, h: save.hero, m: mode === 'planet' ? 'p' : 's', pvp: NET.pvp ? 1 : 0, co: cosState(), pt: petState(), kt: kartState(), dc: decalState(), of: outfitState() };
   if (mode === 'planet' && P) { Object.assign(s, { p: P.p.id, x: +PL.pos.x.toFixed(2), y: +PL.pos.y.toFixed(2), z: +PL.pos.z.toFixed(2), ry: +PL.yaw.toFixed(2), hp: Math.round(PL.hp), mv: +Math.hypot(PL.vel.x, PL.vel.z).toFixed(1) }); }
   else { const q = ship.g.quaternion, p = ship.g.position; Object.assign(s, { x: Math.round(p.x), y: Math.round(p.y), z: Math.round(p.z), q: [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), +q.w.toFixed(3)] }); }
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
@@ -31,6 +31,7 @@ function cleanState(st) {
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];
   out.c = Array.isArray(st.c) ? st.c.slice(0, 4).filter(c => c && typeof c === 'object').map(c => ({ s: num(c.s), m: String(c.m || '').slice(0, CHAT_MAX) })) : [];
   out.dc = Array.isArray(st.dc) ? [clamp(num(st.dc[0]) | 0, 0, (1 << DECALS.length) - 1), clamp(num(st.dc[1]) | 0, 0, 99), clamp(num(st.dc[2]) | 0, 0, GLOWS.length - 1), clamp(num(st.dc[3]) | 0, 0, WHEELS.length - 1)] : [0, 0, 0, 0];
+  out.of = Array.isArray(st.of) ? [clamp(num(st.of[0]) | 0, -1, SHIRTS.length - 1), clamp(num(st.of[1]) | 0, -1, PANTS.length - 1), clamp(num(st.of[2]) | 0, 0, CLOTH_COLORS.length - 1), clamp(num(st.of[3]) | 0, 0, CLOTH_COLORS.length - 1)] : [-1, -1, 0, 0];
   partyNetClean(st, out);
   return out;
 }
