@@ -215,7 +215,7 @@ function beginEnding() {
   $('fade').classList.add('white', 'on');
   setTimeout(() => {
     $('endBody').innerHTML = `<div style="font-size:18px"><b>${escapeHtml(save.name || 'Pilot')}</b> is the first person ever to travel beyond the galaxy!</div>
-      <div>Planets explored: ${save.visited.length}/${PLANETS.length} · Villages saved: ${save.saved.length} · Helpers: ${save.helpers.length} · Minerals found: ${mineralsFound()}/200</div>
+      <div>Planets explored: ${save.visited.length}/${PLANETS.length} · Villages saved: ${save.saved.length} · Helpers: ${save.helpers.length} · Minerals found: ${mineralsFound()}/${MINERALS.length}</div>
       <div class="sub">What lies beyond is coming in a future version. Now head home to Earth! Fly through the Edge Gate anytime to warp home, and launch from Space Inc. to come back.</div>`;
     showSheet('endBox'); $('fade').classList.remove('on');
     setTimeout(() => $('fade').classList.remove('white'), 400);

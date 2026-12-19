@@ -60,7 +60,7 @@ function invHtml() {
     <h4>Your materials</h4><div class="inv">${blocks.length ? blocks.map(t => `<span class="pill"><span class="dot" style="background:${blockIcon(t)}"></span>${BLOCK_INFO[t].name} <b>${save.blocks[t]}</b></span>`).join('') : '<span class="empty">None yet.</span>'}</div>
     <h4>Enchant orbs</h4><div class="inv"><span class="pill"><span class="dot" style="background:${drawIcon('orb', '#b48cff')}"></span>Orbs <b>${save.orbs}</b></span></div>
     <h4>Animals</h4><div class="inv"><span class="pill"><span class="dot" style="background:#c0502e"></span>Meat <b>${save.meat | 0}</b></span>${(save.wolves || []).map(w => `<span class="pill"><span class="dot" style="background:${w.collar}"></span>🐺 ${escapeHtml(w.name)}</span>`).join('')}</div><div class="sub">Farm animals drop meat. Press E next to a wild wolf to feed it. Tamed wolves follow you and fight monsters${(save.wolves || []).length > MAX_PETS ? ` (your first ${MAX_PETS} come along)` : ''}.</div>
-    <div class="sub" style="margin-top:6px">${mineralsFound()}/200 minerals discovered</div>`;
+    <div class="sub" style="margin-top:6px">${mineralsFound()}/${MINERALS.length} minerals discovered</div>`;
 }
 function gearCards(extra) {
   return ['tool', 'weapon', 'armor'].map(k => {
@@ -168,7 +168,7 @@ function drawMap() {
 /* ---------- stats + help ---------- */
 function updateStats() {
   $('stName').textContent = save.name || 'Pilot'; $('stSaved').textContent = `${save.saved.length}/${PLANETS.filter(p => p.boss).length}`;
-  $('stHelpers').textContent = save.helpers.length; $('stOrbs').textContent = save.orbs; $('stMinerals').textContent = `${mineralsFound()}/200`; $('stVisited').textContent = `${save.visited.length}/${PLANETS.length}`;
+  $('stHelpers').textContent = save.helpers.length; $('stOrbs').textContent = save.orbs; $('stMinerals').textContent = `${mineralsFound()}/${MINERALS.length}`; $('stVisited').textContent = `${save.visited.length}/${PLANETS.length}`;
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
 const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>K</kbd> Star Bits Shop<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';

@@ -126,10 +126,10 @@ function genWorld() {
     const i = idx(x, y, z), t = world[i]; if (t !== B.ROCK && t !== B.SOIL) continue;
     const depth = hm[x + z * W] - y; if (depth < 2) continue;
     const wall = isAir(x + 1, y, z) || isAir(x - 1, y, z) || isAir(x, y + 1, z) || isAir(x, y - 1, z) || isAir(x, y, z + 1) || isAir(x, y, z - 1);
-    for (let k = 3; k >= 0; k--) {
-      if (depth < [2, 4, 7, 10][k]) continue;
+    for (let k = Math.min(5, p.minerals.length - 1); k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals
+      if (depth < [2, 4, 7, 10, 3, 3][k]) continue;
       const v = vnoise3(x * 0.3, y * 0.3, z * 0.3, s + 100 + k * 37);
-      if (v > (wall ? [0.76, 0.79, 0.82, 0.84][k] : [0.86, 0.89, 0.91, 0.93][k])) { world[i] = B.ORE + k; break; }
+      if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, 0.82][k] : [0.86, 0.89, 0.91, 0.93, 0.915, 0.915][k])) { world[i] = B.ORE + k; break; }
     }
   }
   // glowing mushrooms light up the cave floors
@@ -865,7 +865,7 @@ function breakBlock(hit) {
   P.parts.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, color, 18);
   if (b >= B.ORE) {
     const m = MINERALS[P.p.minerals[b - B.ORE]], k = mineMul(), first = addMineral(m.id, k); // 2.0: Reward Multiplier doubles mining
-    if (first) toast(`NEW MINERAL: ${m.name}! (tier ${m.tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+${k} ${m.name}`);
+    if (first) toast(`NEW MINERAL: ${m.name}! (tier ${m.tier}, ${mineralsFound()}/${MINERALS.length} found)`, 'gold'); else pickupToast(`+${k} ${m.name}`);
   } else { const k = mineMul(); addBlock(b === B.TOP ? B.SOIL : b, k); pickupToast(`+${k} ${BLOCK_INFO[b === B.TOP ? B.SOIL : b].name}`); }
   tutEvent('mine'); renderHotbar(); queueSave();
 }

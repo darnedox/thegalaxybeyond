@@ -157,7 +157,7 @@ function explode(at) {
     worldEdit(x, y, z, 0); cells.push([x, y, z]);
   }
   if (cells.length) buildRemesh(cells);
-  for (const id in minerals) { const k = minerals[id] * mineMul(), first = addMineral(+id, k); if (first) toast(`NEW MINERAL: ${MINERALS[id].name}! (tier ${MINERALS[id].tier}, ${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+${k} ${MINERALS[id].name}`); }
+  for (const id in minerals) { const k = minerals[id] * mineMul(), first = addMineral(+id, k); if (first) toast(`NEW MINERAL: ${MINERALS[id].name}! (tier ${MINERALS[id].tier}, ${mineralsFound()}/${MINERALS.length} found)`, 'gold'); else pickupToast(`+${k} ${MINERALS[id].name}`); }
   // hurt monsters and bosses nearby (more in the middle of the blast)
   const hurt = (target, pos, rad, dmg) => { const d = pos.distanceTo(at) - rad; if (d < 4.5) damageEnemy(target, Math.round(dmg * (1 - Math.max(0, d) / 6)), _v.subVectors(pos, at)); };
   for (const m of P.mobs.slice()) if (!m.dead) hurt({ kind: 'mob', o: m }, m.g.position, 0.5, 70);

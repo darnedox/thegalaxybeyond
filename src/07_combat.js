@@ -112,7 +112,7 @@ function updateDrops(dt, time) {
     if (dr.t > 0.4 && d < 1.0) {
       if (dr.kind === 'orb') { save.orbs++; SFX.orb(); pickupToast('+1 Enchant orb'); }
       else if (dr.kind === 'meat') { save.meat = (save.meat | 0) + 1; SFX.pickup(); pickupToast(`+1 Meat (${save.meat}) · feed it to a wolf with E`); }
-      else { const m = MINERALS[dr.id], first = addMineral(dr.id, 1); SFX.pickup(); if (first) toast(`NEW MINERAL: ${m.name}! (${mineralsFound()}/200 found)`, 'gold'); else pickupToast(`+1 ${m.name}`); }
+      else { const m = MINERALS[dr.id], first = addMineral(dr.id, 1); SFX.pickup(); if (first) toast(`NEW MINERAL: ${m.name}! (${mineralsFound()}/${MINERALS.length} found)`, 'gold'); else pickupToast(`+1 ${m.name}`); }
       P.scene.remove(g); P.drops.splice(i, 1); queueSave();
     } else if (dr.t > 90) { P.scene.remove(g); P.drops.splice(i, 1); }
   }

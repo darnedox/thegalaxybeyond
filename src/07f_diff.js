@@ -183,7 +183,7 @@ function nextGoalText() {
 function renderLog() {
   const st = save.stats, bossTotal = PLANETS.filter(p => p.boss).length;
   const tiles = [['⏱️', 'Time played', fmtTime(st.time)], ['💀', 'Knock-outs', st.deaths], ['👑', 'Bosses beaten', st.bosses],
-    ['🏡', 'Villages saved', `${save.saved.length}/${bossTotal}`], ['🪐', 'Planets explored', `${save.visited.length}/${PLANETS.length}`], ['💎', 'Minerals found', `${mineralsFound()}/200`],
+    ['🏡', 'Villages saved', `${save.saved.length}/${bossTotal}`], ['🪐', 'Planets explored', `${save.visited.length}/${PLANETS.length}`], ['💎', 'Minerals found', `${mineralsFound()}/${MINERALS.length}`],
     ['☄️', 'Asteroid treasures', st.crystals || 0], ['✨', 'Reward Multipliers', save.rmult]];
   const sys = SYSTEMS.map((sy, s) => { const n = sysCount(s), tot = sy.planets.length, open = sysOpen(s);
     return `<div class="logSys${open ? '' : ' locked'}"><span>${open ? (n === tot ? '✅' : '🟢') : '🔒'} ${escapeHtml(sy.name)}</span><div class="bar"><i style="width:${n / tot * 100}%;background:${SUN_COLORS[s % SUN_COLORS.length]}"></i></div><b>${n}/${tot}</b></div>`; }).join('');

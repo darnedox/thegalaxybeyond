@@ -177,6 +177,21 @@ const MINERALS = (() => {
   }
   return out;
 })();
+/* 2.1.7: real-life minerals (ids 200+), added after the 200 made-up ones. Every planet also gets one real mineral of its tier. */
+const REAL_MINERALS = [
+  ['Quartz', '#f2f2f2'], ['Calcite', '#f5e9c8'], ['Feldspar', '#e8b9a0'], ['Mica', '#c9b37a'], ['Talc', '#d8e8d0'], ['Gypsum', '#f0ece0'],
+  ['Copper', '#d27a3e'], ['Tin', '#b8bcc4'], ['Lead', '#6e7380'], ['Zinc', '#a9b6c2'], ['Iron', '#8a8f99'], ['Coal', '#3a3a40'],
+  ['Nickel', '#b9b39a'], ['Aluminum', '#d0d6de'], ['Magnetite', '#4b4b56'], ['Pyrite', '#d6b84a'], ['Malachite', '#1f9e6a'], ['Azurite', '#2a5bd6'],
+  ['Silver', '#dfe4ea'], ['Obsidian', '#3a2d4a'], ['Jasper', '#b0412e'], ['Agate', '#c77d52'], ['Fluorite', '#8e6bd6'], ['Turquoise', '#3fd0c9'],
+  ['Amethyst', '#9b59d0'], ['Garnet', '#b01e3c'], ['Jade', '#3aa86b'], ['Lapis Lazuli', '#2948b8'], ['Moonstone', '#dfe9f5'], ['Onyx', '#2a2a33'],
+  ['Gold', '#ffcc33'], ['Topaz', '#ffb347'], ['Opal', '#cfe8ff'], ['Peridot', '#9acd32'], ['Aquamarine', '#7fd8e6'], ['Citrine', '#e8b923'],
+  ['Platinum', '#e5e4e2'], ['Titanium', '#8e9aa6'], ['Tourmaline', '#d1477a'], ['Zircon', '#6fb7e0'], ['Tanzanite', '#5b4fd6'], ['Cobalt', '#2b4fd8'],
+  ['Ruby', '#e0115f'], ['Sapphire', '#1560d0'], ['Emerald', '#50c878'], ['Uranium', '#7cff3a'], ['Chromium', '#c0c8d0'], ['Tungsten', '#7c8087'],
+  ['Diamond', '#b9f2ff'], ['Alexandrite', '#7a4da0'], ['Black Opal', '#2a3b52'], ['Red Beryl', '#c0344b'], ['Meteorite', '#6a6f78'], ['Moissanite', '#e8fbff'],
+  ['Painite', '#b0522e'], ['Taaffeite', '#c98ab0'], ['Benitoite', '#3557d6'], ['Grandidierite', '#5fc9b8'], ['Jeremejevite', '#9fd8f0'], ['Musgravite', '#8a8fa0'],
+];
+REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
+const realOfTier = (tier, rr) => MINERAL_COUNT + (Math.min(10, Math.max(1, tier)) - 1) * 6 + Math.floor(rr() * 6);
 const MAX_TIER = 10;
 
 /* ================= GALAXY: 5 planets per element (80), spiral path out from Earth ================= */
@@ -271,6 +286,7 @@ const PLANETS = (() => {
       while (minerals.length < 3) { const m = base + Math.floor(rr() * 20); if (!minerals.includes(m)) minerals.push(m); }
       minerals.push(Math.min(MINERAL_COUNT - 1, tier * 20 + Math.floor(rr() * 20)));
       if (i === 0) { minerals[0] = 0; minerals[1] = 1; minerals[2] = 2; minerals[3] = 20; }
+      minerals.push(realOfTier(tier, mulberry32((classic ? 5150 : GALAXY_SEED * 13) + i * 389))); // 2.1.7: one real-life mineral
       const boss = classic ? (k === 0 && GALAXY.bossThemesFirst.includes(key)) || (k >= 1 && (oi + k) % 4 === 0) : bossSet.has(i);
       if (!variantPerm[key]) variantPerm[key] = classic ? [0, 1, 2, 3, 4] : sh([0, 1, 2, 3, 4]);
       const seed = classic ? 1000 + i * 7919 : (GALAXY_SEED * 7919 + i * 104729) % 9999991;
@@ -285,7 +301,7 @@ const EDGE_GATE = new V3(Math.cos(GALAXY.endAng) * (GALAXY.endRad + 2200), 300, 
 
 /* Home sweet home: Earth in the year 2964. Not one of the galaxy planets (id -1),
    so it never counts toward exploring. Safe: no monsters, no boss. */
-const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20],
+const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206],
   theme: Object.assign({}, THEMES[0], { key: 'earth', label: 'Home world', top: '#5cc24f', soil: '#7a5530', rock: '#7d828c', wood: '#7a4e2d', cap: '#3f9a3a',
     skyTop: '#3d86e8', skyBot: '#cdeeff', grav: 22 }) };
 const EARTH_RELICS = ['Old smartphone from 2024', 'Moon rock', 'Golden space record', 'Dinosaur fossil', 'Robot dog toy', 'First Mars rover wheel',
