@@ -28,7 +28,7 @@ function gpStart() { GP.on = true; GP.idx = 0; GP.times = []; GP.ptimes = []; GP
 function gpNext() { GP.wait = 0; GP.idx++; raceGo(GP.idx, true); }
 
 function kartInit() {
-  carsInit();
+  carsInit(); garageInit();
   save.kart = !!save.kart; if (!Array.isArray(save.kartCols)) save.kartCols = ['red'];
   if (!KART_COLORS.some(c => c.id === save.kartCol) || !save.kartCols.includes(save.kartCol)) save.kartCol = 'red';
   if (!save.raceBests || typeof save.raceBests !== 'object') save.raceBests = {};
@@ -82,15 +82,15 @@ function buildKart(hex) {
   return g;
 }
 // put a hero in (or out of) a kart. idx = kart color number, or -1 for walking
-function applyKart(g, idx) {
+function applyKart(g, idx, dc) { // dc = [decal mask, race number] (2.2.1)
   if (!g) return; const u = g.userData; if (!u.head) return;
-  if (u.kartIdx === idx) return; u.kartIdx = idx;
+  const key = idx + '|' + (dc ? dc.join(',') : ''); if (u.kartIdx === key) return; u.kartIdx = key;
   if (u.kartG) { g.remove(u.kartG); u.kartG = null; }
   if (!u.seat) { // wrap the hero's body in a group so it can sit down in the kart
     u.seat = new THREE.Group(); const kids = g.children.filter(o => !o.isSprite); kids.forEach(o => u.seat.add(o)); g.add(u.seat);
   }
   const on = idx >= 0; u.seat.position.y = on ? (idx >= 100 ? -0.02 : 0.05) : 0; u.legL.visible = u.legR.visible = !on;
-  if (on) { u.kartG = idx >= 100 && carFromIdx(idx) ? buildCar(carFromIdx(idx).c, carFromIdx(idx).hex) : buildKart(KART_COLORS[idx] ? KART_COLORS[idx].hex : '#ff3b5c'); g.add(u.kartG); }
+  if (on) { u.kartG = idx >= 100 && carFromIdx(idx) ? buildCar(carFromIdx(idx).c, carFromIdx(idx).hex) : buildKart(KART_COLORS[idx] ? KART_COLORS[idx].hex : '#ff3b5c'); if (dc) addDecals(u.kartG, idx >= 100, dc[0], dc[1], dc[2], dc[3]); g.add(u.kartG); }
 }
 function spinKart(g, v, dt) { const k = g && g.userData.kartG; if (k) k.userData.wheels.forEach(w => w.rotation.x += v * dt / 0.22); }
 
@@ -407,16 +407,20 @@ function kartTick(dt) {
   if (mode !== 'planet' || !P) { KART.on = false; KART.P = null; return; }
   if (KART.P !== P) { KART.P = P; KART.on = false; KART.v = 0; if (P.p.race) raceStart(); }
   $('raceHud').hidden = !P.p.race; if (P.p.race) { raceTick(dt); padsTick(); partyTick(dt); }
-  if (PL.model) { applyKart(PL.model, KART.on ? rideModelIdx() : -1); spinKart(PL.model, KART.v, dt); carFx(PL.model, KART.v, dt, KART.on && (keys.ShiftLeft || keys.ShiftRight) && KART.v > 20); }
+  if (PL.model) { applyKart(PL.model, KART.on ? rideModelIdx() : -1, decalState()); spinKart(PL.model, KART.v, dt); carFx(PL.model, KART.v, dt, KART.on && (keys.ShiftLeft || keys.ShiftRight) && KART.v > 20); }
   toolModel.g.visible = !KART.on;
-  for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt >= 100 ? kt : kt - 1); spinKart(r.g, r.st.mv || 0, dt); carFx(r.g, (r.st.mv || 0) * 3, dt, false); }
+  for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt >= 100 ? kt : kt - 1, r.st.dc); spinKart(r.g, r.st.mv || 0, dt); carFx(r.g, (r.st.mv || 0) * 3, dt, false); }
 }
 function kartState() { return !KART.on ? 0 : KART.car ? rideModelIdx() : kartColIdx() + 1; }
 const NO_RACE_EDIT = 'This is the Race Planet: no digging, building or bombs here. Just drive!';
 addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
   if (mode !== 'planet' || !P || uiOpen() || CHAT.open) return;
-  if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff(KART.car ? `You hopped out of your ${KART.car.name}.` : 'You hopped out of your kart.'); else kartOn(); }
+  if (e.code === 'KeyY') { e.stopImmediatePropagation(); // 2.2.1: Y = garage (Race Planet: hop in/out of the race kart)
+    if (P.p.race) { if (KART.on) kartOff('You hopped out of your kart.'); else kartOn(); return; }
+    if (KART.on) { const ride = KART.car ? KART.car.id : 'kart', yaw = PL.yaw, x = PL.pos.x, y = PL.pos.y - 0.05, z = PL.pos.z; kartOff(`You parked your ${rideName(ride)}. Press E next to it to drive again, Y for the garage.`); PL.pos.x += Math.cos(yaw) * 1.8; PL.pos.z -= Math.sin(yaw) * 1.8; parkAt(ride, x, y, z, yaw); }
+    else openGarage(); return; }
+  if (!P.p.race && e.code === 'KeyE' && !KART.on && getInParked()) { e.stopImmediatePropagation(); return; }
   if ((P.p.race || (KART.on && KART.car && KART.car.drift)) && e.code === 'Space') { e.stopImmediatePropagation(); KART.driftKey = true; return; } // on race tracks Space = drift (only jump pads make you fly)
   if (P.p.race && e.code === 'KeyG' && GP.on && GP.wait > 0) { e.stopImmediatePropagation(); gpNext(); return; }
   if (P.p.race && e.code === 'KeyG') { e.stopImmediatePropagation(); partyUse(); return; } // G = use power-up
