@@ -18,12 +18,13 @@ const KART_COLORS = [
 const raceLaps = () => (P && P.p.race && RACE_TRACKS[P.p.track].path) ? 1 : save.raceMode === 5 ? 5 : ((P && P.p.race && RACE_TRACKS[P.p.track].laps) || 3); // 2.1.7: laps per track (4+ min races); 2.1.8: 5 lap mode
 const raceKey = id => save.raceMode === 5 ? id + '_5' : id; // 5 lap mode keeps its own best times
 const KART = { on: false, v: 0, P: null, driftT: 0 };
-// 2.1.9 Grand Prix: race all 4 tracks in a row with a 3 minute break between them. Total time is your score.
-const GP_BREAK = 180;
-const GP = { on: false, idx: 0, times: [], wait: 0 };
+// Grand Prix (2.1.9, pathways 2.2): race all 4 tracks in a row. Between them you race a one-way pathway road
+// that starts where one race ends and finishes on the next race's start line. Every race and pathway time adds up.
+const GP = { on: false, idx: 0, times: [], ptimes: [], wait: 0 }; // wait = 1 while on a pathway
+const startIdx = T => T.open ? 14 : T.S.length - 12; // where karts line up
 const RACE_N = 4; // real tracks; RACE_TRACKS after these are Grand Prix pathways
 const gpKey = () => 'gp' + (save.raceMode === 5 ? '_5' : '');
-function gpStart() { GP.on = true; GP.idx = 0; GP.times = []; GP.wait = 0; raceGo(0, true); }
+function gpStart() { GP.on = true; GP.idx = 0; GP.times = []; GP.ptimes = []; GP.wait = 0; raceGo(0, true); }
 function gpNext() { GP.wait = 0; GP.idx++; raceGo(GP.idx, true); }
 
 function kartInit() {
@@ -142,15 +143,15 @@ const RACE_TRACKS = [
     theme: { road: '#5a5e68' }, pts: [[24,112,0],[44,104,0],[62,112,0],[80,104,0],[100,110,0],[114,98,0],[106,82,0],[116,64,0,1],[106,46,0],[114,28,0],[100,14,0],[80,22,0],[60,14,0],[40,22,0],[18,16,0],[12,32,0],[28,40,0],[50,36,0],[74,38,0],[88,48,0],[76,56,0],[54,50,0],[32,54,0],[26,70,0],[46,70,0],[70,68,0],[86,76,0],[74,90,0],[52,88,0],[30,92,0],[16,82,0],[12,98,0]],
     cuts: [[[80,104,0],[90,92,0],[106,82,0]],[[40,22,0],[28,26,0],[12,32,0]]], ramps: [10, 28], gaps: [2, 12, 24] },
   // 2.1.9 Grand Prix pathways: the road you drive between races (not in the track picker)
-  { id: 'path1', path: true, laps: 1, name: 'Sunset Trail', icon: '🌅', desc: 'The road from the canyon to the neon city.',
+  { id: 'path1', path: true, open: true, laps: 1, name: 'Sunset Trail', icon: '🌅', desc: 'The road from the canyon to the neon city.',
     theme: { top: '#c98a5a', soil: '#8a5a4a', rock: '#9a6a5a', road: '#4a4048', skyTop: '#3a3a90', skyBot: '#ff9a6a' },
-    pts: [[30.0,109.7,3.9],[44.8,110.8,6.0],[59.6,107.8,4.8],[74.4,105.1,1.7],[89.2,106.6,0.0],[104.0,110.2,1.6],[114,98,1.6],[104.0,91.0,5.7],[89.2,88.7,3.1],[74.4,85.4,0.4],[59.6,85.9,0.5],[44.8,89.5,3.3],[30.0,90.9,5.8],[22,78,5.8],[30.0,69.5,1.4],[44.8,65.9,0.0],[59.6,65.3,1.9],[74.4,68.6,5.0],[89.2,71.0,5.9],[104.0,69.0,3.7],[114,58,3.7],[104.0,46.7,0.7],[89.2,45.1,3.6],[74.4,47.8,5.9],[59.6,50.8,5.0],[44.8,49.8,1.9],[30.0,46.1,0.0],[22,38,0.0],[30.0,25.0,5.2],[44.8,26.9,5.8],[59.6,30.4,3.4],[74.4,30.4,0.5],[89.2,26.9,0.4],[104.0,25.0,3.1],[110,14,0],[90,8,0],[64,10,0],[38,8,0],[14,12,0],[6,34,0],[8,58,1],[6,82,0],[10,104,0],[18,114,0]], cuts: [], ramps: [], gaps: [] },
-  { id: 'path2', path: true, laps: 1, name: 'Starlight Pass', icon: '✨', desc: 'The road from the neon city up to the snowy peaks.',
+    pts: [[12.0,113.7,3.9],[31.2,114.8,6.0],[50.4,112,1.4],[69.6,112,0.5],[88.8,110.6,0.0],[108.0,114.2,1.6],[119,103,1.6],[108.0,97.0,5.7],[88.8,94.7,3.1],[69.6,94,0.1],[50.4,94,0.1],[31.2,95.5,3.3],[12.0,96.9,5.8],[5,85,5.8],[12.0,77.5,1.4],[31.2,73.9,0.0],[50.4,76,0.6],[69.6,76,1.5],[88.8,79.0,5.9],[108.0,77.0,3.7],[119,67,3.7],[108.0,56.7,0.7],[88.8,55.1,3.6],[69.6,58,1.8],[50.4,58,1.5],[31.2,59.8,1.9],[12.0,56.1,0.0],[5,49,0.0],[12.0,37.0,5.2],[31.2,38.9,5.8],[50.4,40,1.0],[69.6,40,0.1],[88.8,38.9,0.4],[108.0,37.0,3.1],[119,31,3.1],[108.0,20.1,4.8],[88.8,23.7,1.6],[69.6,22,0.0],[50.4,22,0.5],[31.2,19.1,4.8],[12.0,20.7,6.0]], cuts: [], ramps: [], gaps: [9, 30] },
+  { id: 'path2', path: true, open: true, laps: 1, name: 'Starlight Pass', icon: '✨', desc: 'The road from the neon city up to the snowy peaks.',
     theme: { top: '#b8b8e8', soil: '#7a7aa8', rock: '#8a8ab0', road: '#3a3a55', skyTop: '#20206a', skyBot: '#8a8ad8', stars: true },
-    pts: [[30.0,106.8,5.4],[44.8,106.1,3.1],[59.6,108.2,0.5],[74.4,110.0,0.3],[89.2,108.8,2.8],[104.0,106.5,5.2],[114,98,5.2],[104.0,86.0,1.5],[89.2,87.6,0.0],[74.4,89.8,1.5],[59.6,89.3,4.3],[44.8,86.9,5.5],[30.0,86.1,3.6],[22,78,3.6],[30.0,67.1,0.5],[44.8,69.5,3.1],[59.6,69.7,5.3],[74.4,67.5,4.8],[89.2,66.0,2.0],[104.0,67.5,0.1],[114,58,0.1],[104.0,49.0,4.6],[89.2,49.9,5.4],[74.4,48.0,3.4],[59.6,46.1,0.6],[44.8,46.9,0.2],[30.0,49.3,2.6],[22,38,2.6],[30.0,30.0,4.6],[44.8,28.6,1.7],[59.6,26.3,0.0],[74.4,26.5,1.3],[89.2,28.8,4.1],[104.0,30.0,5.5],[110,14,0],[90,8,0],[64,10,0],[38,8,0],[14,12,0],[6,34,0],[8,58,1],[6,82,0],[10,104,0],[18,114,0]], cuts: [], ramps: [], gaps: [] },
-  { id: 'path3', path: true, laps: 1, name: 'Meadow Road', icon: '🌼', desc: 'The road down from the snow to the sunny Grand Prix.',
+    pts: [[12.0,110.8,5.4],[31.2,110.1,3.1],[50.4,112,0.1],[69.6,112,0.1],[88.8,112.8,2.8],[108.0,110.5,5.2],[119,103,5.2],[108.0,92.0,1.5],[88.8,93.6,0.0],[69.6,94,0.4],[50.4,94,1.3],[31.2,92.9,5.5],[12.0,92.1,3.6],[5,85,3.6],[12.0,75.1,0.5],[31.2,77.5,3.1],[50.4,76,1.6],[69.6,76,1.4],[88.8,74.0,2.0],[108.0,75.5,0.1],[119,67,0.1],[108.0,59.0,4.6],[88.8,59.9,0,1],[69.6,58,0,1],[50.4,58,0,1],[31.2,56.9,0,1],[12.0,59.3,2.6],[5,49,2.6],[12.0,42.0,4.6],[31.2,40.6,1.7],[50.4,40,0.0],[69.6,40,0.4],[88.8,40.8,4.1],[108.0,42.0,5.5],[119,31,5.5],[108.0,23.2,0.5],[88.8,20.7,0.3],[69.6,22,0.8],[50.4,22,1.6],[31.2,24.0,4.9],[12.0,22.8,2.2]], cuts: [], ramps: [], gaps: [16, 37] },
+  { id: 'path3', path: true, open: true, laps: 1, name: 'Meadow Road', icon: '🌼', desc: 'The road down from the snow to the sunny Grand Prix.',
     theme: { top: '#7ad86a', soil: '#8a6a4a', rock: '#9aa0a8', road: '#55585f', skyTop: '#4aa0f0', skyBot: '#e8f6ff' },
-    pts: [[30.0,107.7,2.1],[44.8,111.3,0.3],[59.6,110.0,0.3],[74.4,105.8,2.2],[89.2,104.8,3.9],[104.0,108.5,3.5],[114,98,3.5],[104.0,90.8,0.0],[89.2,90.8,1.3],[74.4,86.7,3.3],[59.6,84.5,3.9],[44.8,87.4,2.4],[30.0,91.2,0.5],[22,78,0.5],[30.0,71.3,2.4],[44.8,67.7,3.9],[59.6,64.6,3.3],[74.4,66.4,1.3],[89.2,70.6,0.0],[104.0,71.0,0.9],[114,58,0.9],[104.0,48.8,3.9],[89.2,44.9,2.2],[74.4,45.6,0.3],[59.6,49.8,0.2],[44.8,51.4,2.1],[30.0,48.0,3.8],[22,38,3.8],[30.0,25.6,1.1],[44.8,24.9,0.0],[59.6,28.8,1.1],[74.4,31.5,3.2],[89.2,29.1,4.0],[104.0,25.1,2.6],[110,14,0],[90,8,0],[64,10,0],[38,8,0],[14,12,0],[6,34,0],[8,58,1],[6,82,0],[10,104,0],[18,114,0]], cuts: [], ramps: [], gaps: [] },
+    pts: [[12.0,111.7,2.1],[31.2,115.3,0.3],[50.4,112,0.1],[69.6,112,0.7],[88.8,108.8,3.9],[108.0,112.5,3.5],[119,103,3.5],[108.0,96.8,0.0],[88.8,96.8,0,1],[69.6,94,0,1],[50.4,94,0,1],[31.2,93.4,0,1],[12.0,97.2,0.5],[5,85,0.5],[12.0,79.3,2.4],[31.2,75.7,3.9],[50.4,76,1.0],[69.6,76,0.4],[88.8,78.6,0.0],[108.0,79.0,0.9],[119,67,0.9],[108.0,58.8,3.9],[88.8,54.9,2.2],[69.6,58,0.1],[50.4,58,0.1],[31.2,61.4,2.1],[12.0,58.0,3.8],[5,49,3.8],[12.0,37.6,1.1],[31.2,36.9,0.0],[50.4,40,0.3],[69.6,40,1.0],[88.8,41.1,4.0],[108.0,37.1,2.6],[119,31,2.6],[108.0,18.6,0.4],[88.8,21.8,2.3],[69.6,22,1.2],[50.4,22,1.0],[31.2,19.8,1.4],[12.0,18.8,0.0]], cuts: [], ramps: [], gaps: [2, 23] },
 ];
 const RACE_PLANETS = RACE_TRACKS.map((t, i) => ({ id: -20 - i, race: true, track: i, name: t.name, tier: 1, boss: false, seed: 4242 + i, radius: 300, pos: new V3(), minerals: [0, 1, 2, 3],
   theme: Object.assign({}, EARTH.theme, { key: 'race', label: 'Race Planet', top: '#4fc85a', skyTop: '#2f7ae8', skyBot: '#ffe2b8' }, t.theme) }));
@@ -171,8 +172,8 @@ function trackSamples(pts, closed) {
 }
 function buildTrack(i) {
   const T = RACE_TRACKS[i]; if (T.S) return T;
-  T.S = trackSamples(T.pts, true); const last = T.S[T.S.length - 1], first = T.S[0];
-  T.len = last.c + Math.hypot(first.x - last.x, first.z - last.z);
+  T.S = trackSamples(T.pts, !T.open); const last = T.S[T.S.length - 1], first = T.S[0];
+  T.len = T.open ? last.c : last.c + Math.hypot(first.x - last.x, first.z - last.z); // open = a one-way pathway road
   T.S.forEach((s, k) => { const nx = T.S[(k + 1) % T.S.length]; const dx = nx.x - s.x, dz = nx.z - s.z, l = Math.hypot(dx, dz) || 1; s.dx = dx / l; s.dz = dz / l; });
   T.C = T.cuts.map(c => trackSamples(c, false));
   // gaps: a row of jump pads, then a 10 block pit you have to fly over
@@ -253,7 +254,7 @@ function genRaceWorld() {
       else {
         top = bridge ? Hh : tun ? g : L;
         for (let y = 0; y <= top; y++) world[idx(x, y, z)] = y === 0 ? B.CORE : B.ROCK;
-        const start = !cut[k] && mC[k] < 1.2, curb = !cut[k] && mDist[k] > w - 0.85;
+        const start = !cut[k] && (T.open ? mC[k] > 6 && mC[k] < 7.2 || mC[k] > T.len - 2.4 : mC[k] < 1.2), curb = !cut[k] && mDist[k] > w - 0.85;
         world[idx(x, L, z)] = cut[k] ? B.SOIL : start ? ((x + z) % 2 ? B.GLOW : B.PLANKS) : curb ? curbCol(x, z) : B.BRICKS;
         if (bridge || tun) for (let y = L + 1; y <= L + 5; y++) world[idx(x, y, z)] = B.AIR; // room to drive under / through
         if (bridge) world[idx(x, Hh, z)] = B.BRICKS;
@@ -271,39 +272,39 @@ function genRaceWorld() {
     }
     hm[k] = top;
   }
-  const s0 = T.S[(T.S.length - 14) % T.S.length];
+  const s0 = T.open ? T.S[4] : T.S[(T.S.length - 14) % T.S.length];
   P.world = world; P.spawn = { x: s0.x, y: RACE_G + Math.round(s0.y) + 1, z: s0.z }; P.vc = { x: -999, y: 0, z: -999 }; P.liq = null;
   P.padsFixed = []; T.G.forEach(G => { const s = T.S[G.k]; for (const o of [-2.3, 0, 2.3]) P.padsFixed.push([s.x - s.dz * o, s.z + s.dx * o, Math.atan2(s.dx, s.dz), RACE_G + Math.round(s.y) + 1]); });
 }
 function raceStart() { // put you in a kart just behind the start line, facing the right way
-  const T = curTrack(), s = T.S[T.S.length - 12];
+  const T = curTrack(), s = T.S[startIdx(T)];
   PL.pos.set(s.x, RACE_G + Math.round(s.y) + 1.05, s.z); PL.vel.set(0, 0, 0); PL.yaw = Math.atan2(-s.dx, -s.dz); PL.pitch = -0.15;
-  P.race = { lap: 0, t: 0, run: false, sec: 7, cps: new Set(), wrongT: 0, i: T.S.length - 12 };
+  P.race = { lap: 0, t: 0, run: false, sec: 7, cps: new Set(), wrongT: 0, i: startIdx(T), maxC: 0 };
   KART.on = true; KART.v = 0; PL.third = true; padsBuild();
   const best = save.raceBests[raceKey(RACE_TRACKS[P.p.track].id)];
   const onPath = RACE_TRACKS[P.p.track].path;
   if (GP.on && P.p.track !== (GP.wait > 0 ? RACE_N + GP.idx : GP.idx)) GP.on = false; // left the Grand Prix
-  if (onPath) { if (!GP.on) { raceGo(0); return; } banner(`${RACE_TRACKS[P.p.track].icon} ${RACE_TRACKS[P.p.track].name}`, `Break time! Cruise to the gate to start ${RACE_TRACKS[GP.idx + 1].name}. You get warped there in 3 minutes anyway. G = skip.`, 5000); return; }
+  if (onPath) { if (!GP.on) { raceGo(0); return; } if (!PARTY.race || PARTY.race.cd <= 0) setTimeout(() => P && P.p.track === RACE_N + GP.idx && partyBegin(1 + Math.floor(Math.random() * 1e9), NET.id || 'me', true), 0); return; }
   if (GP.on) { banner(`🏆 Grand Prix · Race ${GP.idx + 1} of 4: ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start. ${raceLaps()} laps!`, 4200); return; }
   banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${raceLaps()} laps! Hit the jump pads to fly over the gaps. Hold Space to drift, G uses power-ups. ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
 }
 function gpFinishRace(t) {
   GP.times[GP.idx] = t; const tot = GP.times.reduce((a, b) => a + b, 0);
   if (GP.idx < RACE_N - 1) {
-    GP.wait = GP_BREAK; const at = GP.idx;
-    setTimeout(() => { if (GP.on && GP.idx === at && GP.wait > 0) raceGo(RACE_N + at, true); }, 4500); // drive the pathway to the next track
+    GP.wait = 1; const at = GP.idx;
+    setTimeout(() => { if (GP.on && GP.idx === at && GP.wait > 0) raceGo(RACE_N + at, true); }, 4500); // now race the pathway to the next track
   } else {
-    const k = gpKey(), old = save.raceBests[k], best = !old || tot < old; if (best) { save.raceBests[k] = tot; writeSave(); }
+    const tot2 = tot + GP.ptimes.reduce((a, b) => a + (b || 0), 0), k = gpKey(), old = save.raceBests[k], best = !old || tot2 < old; if (best) { save.raceBests[k] = tot2; writeSave(); }
     GP.on = false;
-    setTimeout(() => { SFX.win(); banner(best ? '🏆 GRAND PRIX CHAMPION! NEW BEST!' : '🏆 Grand Prix complete!', `Total time ${fmtRace(tot)}${best ? '' : ' · best ' + fmtRace(old)}. ` + GP.times.map((x, j) => RACE_TRACKS[j].name + ' ' + fmtRace(x)).join(' · '), 9000); }, 5200);
+    setTimeout(() => { SFX.win(); banner(best ? '🏆 GRAND PRIX CHAMPION! NEW BEST!' : '🏆 Grand Prix complete!', `Total time ${fmtRace(tot2)}${best ? '' : ' · best ' + fmtRace(old)}. ` + GP.times.map((x, j) => RACE_TRACKS[j].name + ' ' + fmtRace(x) + (GP.ptimes[j] ? ' · 🛣️ ' + fmtRace(GP.ptimes[j]) : '')).join(' · '), 9000); }, 5200);
   }
 }
 function gpHud() {
-  const R = P.race, tot = GP.times.reduce((a, b) => a + (b || 0), 0) + (R && R.run ? R.t : 0);
+  const R = P.race, tot = [...GP.times, ...GP.ptimes].reduce((a, b) => a + (b || 0), 0) + (R && R.run ? R.t : 0);
   $('raceHud').innerHTML = GP.wait > 0
-    ? `${RACE_TRACKS[P.p.track].path ? '🛣️ Pathway to ' + RACE_TRACKS[GP.idx + 1].name + ' · warp' : '☕ Next race'} in <b>${fmtRace(Math.max(0, GP.wait)).replace(/\.\d$/, '')}</b> · G = go now · total ${fmtRace(tot)}`
+    ? (RACE_TRACKS[P.p.track].path ? `🛣️ ${RACE_TRACKS[P.p.track].name} → ${RACE_TRACKS[GP.idx + 1].name} · ` + (R && R.run ? `<b>${fmtRace(R.t)}</b> · ${Math.min(99, Math.floor(R.maxC / curTrack().len * 100))}%` : 'get ready') : '🏁 Finished! Heading to the pathway…') + ` · total <b>${fmtRace(tot)}</b>` + (PARTY.race ? partyHud() : '')
     : `🏆 GP race ${GP.idx + 1}/4 · ` + (R && R.run ? `Lap <b>${R.lap}/${raceLaps()}</b> · <b>${fmtRace(R.t)}</b>` : 'Drive through the checkered line to start') + ` · total <b>${fmtRace(tot)}</b>`;
-  if (PARTY.item) $('raceHud').innerHTML += ` · ${PARTY.item.icon} <b>${PARTY.item.name}</b> (G to use)`;
+  if (PARTY.item && !(GP.wait > 0 && PARTY.race)) $('raceHud').innerHTML += ` · ${PARTY.item.icon} <b>${PARTY.item.name}</b> (G to use)`;
 }
 const fmtRace = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 // which road sample are you nearest? (looks near the last one first, so bridges and crossings don't confuse it)
@@ -318,14 +319,23 @@ const RACE_SECS = 8;
 function raceTick(dt) {
   const R = P.race; if (!R) return; const T = curTrack();
   if (R.run) R.t += dt;
-  if (GP.on && GP.wait > 0) { GP.wait -= dt; if (GP.wait <= 0) { gpNext(); return gpHud(); } }
   const i = trackNearest(T, R);
   if (PL.pos.y < RACE_G + T.S[R.i].y - 2.5) { // fell into a gap
-    const n = T.S.length, j = (R.i - 30 + n) % n, s = T.S[j];
+    const n = T.S.length, j = T.open ? Math.max(0, R.i - 30) : (R.i - 30 + n) % n, s = T.S[j];
     PL.pos.set(s.x, RACE_G + Math.round(s.y) + 1.05, s.z); PL.vel.set(0, 0, 0); PL.yaw = Math.atan2(-s.dx, -s.dz); KART.v = 0; R.i = j; R.sec = Math.floor(s.c / T.len * RACE_SECS);
     SFX.hit(); toast('Whoops! Hit the jump pads to fly over the gap!', 'bad'); return;
   }
-  if (i >= 0) {
+  if (i >= 0 && T.open) { // one-way pathway: finish when you reach the line at the end
+    const c = T.S[i].c; R.i = i;
+    if (R.run) {
+      if (c > R.maxC && c - R.maxC < 40) R.maxC = c;
+      else if (c < R.maxC - 30 && nowT - R.wrongT > 3) { R.wrongT = nowT; toast('Wrong way! Turn around!', 'bad'); }
+      if (c > T.len - 2.5 && R.maxC > T.len * 0.85) {
+        const t = R.t; R.run = false; partyFinished(t); SFX.win();
+        if (GP.on && GP.wait > 0) { GP.ptimes[GP.idx] = t; banner(`🏁 ${RACE_TRACKS[P.p.track].name}: ${fmtRace(t)}`, `Here comes ${RACE_TRACKS[GP.idx + 1].name}!`, 1800); const at = GP.idx; setTimeout(() => { if (GP.on && GP.idx === at) gpNext(); }, 1500); }
+      }
+    }
+  } else if (i >= 0) {
     R.i = i; const sec = Math.floor(T.S[i].c / T.len * RACE_SECS);
     if (sec !== R.sec) {
       const ahead = (sec - R.sec + RACE_SECS) % RACE_SECS;

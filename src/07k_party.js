@@ -28,6 +28,7 @@ function partyFriends() { // peers on my race track right now, in karts or not
 function partyLeader() { const ids = [NET.id || 'me', ...partyFriends().map(f => f[0])].sort(); return ids[0]; }
 function myProgress() {
   const R = P && P.race; if (!R) return 0; const T = curTrack(), c = T.S[R.i] ? T.S[R.i].c : 0;
+  if (T.open) return c;
   const pre = R.sec === RACE_SECS - 1 && R.cps.size === 0 && R.lap <= 1; // still behind the start line
   return (Math.max(1, R.lap) - 1) * T.len + (pre ? c - T.len : c);
 }
@@ -84,15 +85,15 @@ function partyTryStart() {
   if (PARTY.race && PARTY.race.cd > 0) return;
   const seq = 1 + Math.floor(Math.random() * 1e9); PARTY.rs = { seq, t: nowT }; PARTY.seenRs.add(seq); partyBegin(seq, NET.id || 'me');
 }
-function partyBegin(seq, hostId) {
-  raceStart(); KART.on = true; PL.third = true;
+function partyBegin(seq, hostId, solo) {
+  if (!solo) raceStart(); KART.on = true; PL.third = true;
   // line up on the grid: 3 across, rows going back
-  const ids = [NET.id || 'me', ...partyFriends().map(f => f[0])].sort(), slot = Math.max(0, ids.indexOf(NET.id || 'me'));
-  const T = curTrack(), n = T.S.length, j = (T.S.length - 12 - 6 * Math.floor(slot / 3) + n) % n, s = T.S[j], o = ((slot % 3) - 1) * 2.4;
+  const ids = solo ? [NET.id || 'me'] : [NET.id || 'me', ...partyFriends().map(f => f[0])].sort(), slot = Math.max(0, ids.indexOf(NET.id || 'me'));
+  const T = curTrack(), n = T.S.length, j = T.open ? Math.max(0, startIdx(T) - 6 * Math.floor(slot / 3)) : (startIdx(T) - 6 * Math.floor(slot / 3) + n) % n, s = T.S[j], o = ((slot % 3) - 1) * 2.4;
   PL.pos.set(s.x - s.dz * o, RACE_G + Math.round(s.y) + 1.05, s.z + s.dx * o); PL.yaw = Math.atan2(-s.dx, -s.dz); P.race.i = j;
   PARTY.race = { seq, cd: 3.99, racers: new Set(ids), fin: 0, podium: false, endT: 0, host: hostId, lastCd: 4 };
   PARTY.item = null; PARTY.hz = []; KART.spinT = KART.slowT = KART.boostT = KART.magnetT = KART.shieldT = 0;
-  banner('🏁 Friend race!', `${ids.length} racers. Get ready…`, 1400);
+  banner(solo ? `${RACE_TRACKS[P.p.track].icon} ${RACE_TRACKS[P.p.track].name}` : '🏁 Friend race!', solo ? `Race this pathway to ${RACE_TRACKS[GP.idx + 1] ? RACE_TRACKS[GP.idx + 1].name : 'the next track'}! It counts in your Grand Prix time.` : `${ids.length} racers. Get ready…`, 1600);
 }
 function partyCountdown(dt) {
   const PR = PARTY.race; if (!PR || PR.cd <= 0) return;
@@ -100,14 +101,15 @@ function partyCountdown(dt) {
   const c = Math.ceil(PR.cd);
   if (c !== PR.lastCd) { PR.lastCd = c; if (c > 0) { banner(String(c), '', 700); SFX.orb(); } }
   if (PR.cd <= 0) { // GO for everyone at once, no need to cross the line first
-    const R = P.race; R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); R.sec = Math.floor(curTrack().S[R.i].c / curTrack().len * RACE_SECS);
-    SFX.rune(); banner('GO!', `Lap 1 of ${raceLaps()}`, 1200); raceMusicStart();
+    const R = P.race; R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); R.maxC = curTrack().S[R.i].c; R.sec = Math.floor(curTrack().S[R.i].c / curTrack().len * RACE_SECS);
+    SFX.rune(); banner('GO!', curTrack().open ? 'Race to the finish line!' : `Lap 1 of ${raceLaps()}`, 1200); raceMusicStart();
   }
 }
 // raceTick calls this when I cross the finish line
 function partyFinished(t) {
   const PR = PARTY.race; if (!PR || PR.fin) return false; PR.fin = t; PR.endT = nowT;
   const s = partyStandings(), place = s.findIndex(r => r.me) + 1;
+  if (s.length < 2) { PR.podium = true; PR.podT = nowT; return true; }
   setTimeout(() => banner(`${MEDAL[place - 1] || '🏁'} You finished ${ORD(place)}!`, `${fmtRace(t)} · ${s.length} racers`, 4000), 2600);
   return true;
 }
@@ -121,7 +123,7 @@ function partyPodium() {
 function partyHud() {
   const PR = PARTY.race, fr = partyFriends(); let h = '';
   if (PR && PR.cd > 0) h = ` · 🚦 ${Math.ceil(PR.cd)}`;
-  else if (PR && P.race.run || PR && PR.fin && !PR.podium) { const s = partyStandings(), i = s.findIndex(r => r.me); h = ` · ${MEDAL[i] || '🏁'} <b>${ORD(i + 1)}</b> of ${s.length}`; }
+  else if (PR && P.race.run || PR && PR.fin && !PR.podium) { const s = partyStandings(), i = s.findIndex(r => r.me); if (s.length > 1) h = ` · ${MEDAL[i] || '🏁'} <b>${ORD(i + 1)}</b> of ${s.length}`; }
   else if (fr.length && !GP.on && !RACE_TRACKS[P.p.track].path) { const l = partyLeader(); h = l === (NET.id || 'me') ? ` · 👥 Press <b>F</b> to start a race with ${fr.length} friend${fr.length > 1 ? 's' : ''}` : ` · 👥 Waiting for ${(fr.find(f => f[0] === l) || [0, { n: 'the host' }])[1].n} to press F`; }
   if (PARTY.item) h += ` · ${PARTY.item.icon} <b>${PARTY.item.name}</b> (G to use)`;
   return h;
@@ -139,7 +141,7 @@ function ringMesh() {
 function partyBuildRings() {
   PARTY.P = P; PARTY.rings.forEach(r => r.g.parent && r.g.parent.remove(r.g)); PARTY.rings = []; PARTY.ringT = {};
   PARTY.hzMesh.forEach(m => m.parent && m.parent.remove(m)); PARTY.hzMesh.clear(); PARTY.hz = []; PARTY.item = null; PARTY.race = null;
-  if (!P || !P.p.race || RACE_TRACKS[P.p.track].path) return;
+  if (!P || !P.p.race) return;
   const T = curTrack(), n = T.S.length;
   for (const f of [0.17, 0.42, 0.67, 0.88]) {
     let k = Math.floor(n * f);
