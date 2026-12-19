@@ -5949,7 +5949,7 @@ function renderShop() {
       <h4>Hats</h4><div class="sub">Buy a hat once, then wear it any time. Friends in your lobby see it too! (Press V on a planet to see yourself.)</div>
       ${HATS.map(h => { const own = save.hats.includes(h.id);
         return `<div class="rec"><span style="font-size:22px">${h.icon}</span><div class="info"><div class="nm">${h.name}${worn === h.id ? ' <span class="good">wearing</span>' : ''}</div>${own ? '' : `<div class="cost">✦ ${h.price}</div>`}</div>${own ? btn(`hat:${worn === h.id ? '' : h.id}`, worn === h.id ? 'Take off' : 'Wear', true) : btn(`buyhat:${h.id}`, 'Buy', save.bits >= h.price)}</div>`; }).join('')}
-      ${kartShopHtml()}
+      ${kartShopHtml()}${carShopHtml()}
       <h4>Big head</h4>
       <div class="rec"><span style="font-size:22px">🗿</span><div class="info"><div class="nm">Enlarged head${save.bigOn ? ' <span class="good">on</span>' : ''}</div><div class="ds">Make your head HUGE.</div>${save.bigOwned ? '' : `<div class="cost">✦ ${BIG_HEAD_PRICE}</div>`}</div>${save.bigOwned ? btn('big', save.bigOn ? 'Shrink back' : 'Make it big', true) : btn('buybig', 'Buy', save.bits >= BIG_HEAD_PRICE)}</div>`;
   } else B_.innerHTML = petShopHtml();
@@ -5964,7 +5964,7 @@ function shopAction(act) {
   else if (a === 'hat') { save.hat = b && save.hats.includes(b) ? b : ''; SFX.place(); }
   else if (a === 'buybig') { if (save.bits < BIG_HEAD_PRICE || save.bigOwned) return; save.bits -= BIG_HEAD_PRICE; save.bigOwned = save.bigOn = true; SFX.win(); toast('BIG HEAD MODE! Press V on a planet to see it.', 'gold'); }
   else if (a === 'big') { save.bigOn = !save.bigOn; SFX.place(); }
-  else if (!petShopAction(a, b, c) && !kartShopAction(a, b)) return;
+  else if (!petShopAction(a, b, c) && !kartShopAction(a, b) && !carShopAction(a, b)) return;
   renderShop(); writeSave(); updateStats();
 }
 
@@ -6346,6 +6346,7 @@ function gpStart() { GP.on = true; GP.idx = 0; GP.times = []; GP.ptimes = []; GP
 function gpNext() { GP.wait = 0; GP.idx++; raceGo(GP.idx, true); }
 
 function kartInit() {
+  carsInit();
   save.kart = !!save.kart; if (!Array.isArray(save.kartCols)) save.kartCols = ['red'];
   if (!KART_COLORS.some(c => c.id === save.kartCol) || !save.kartCols.includes(save.kartCol)) save.kartCol = 'red';
   if (!save.raceBests || typeof save.raceBests !== 'object') save.raceBests = {};
@@ -6406,21 +6407,21 @@ function applyKart(g, idx) {
   if (!u.seat) { // wrap the hero's body in a group so it can sit down in the kart
     u.seat = new THREE.Group(); const kids = g.children.filter(o => !o.isSprite); kids.forEach(o => u.seat.add(o)); g.add(u.seat);
   }
-  const on = idx >= 0; u.seat.position.y = on ? 0.05 : 0; u.legL.visible = u.legR.visible = !on;
-  if (on) { u.kartG = buildKart(KART_COLORS[idx] ? KART_COLORS[idx].hex : '#ff3b5c'); g.add(u.kartG); }
+  const on = idx >= 0; u.seat.position.y = on ? (idx >= 100 ? -0.02 : 0.05) : 0; u.legL.visible = u.legR.visible = !on;
+  if (on) { u.kartG = idx >= 100 && carFromIdx(idx) ? buildCar(carFromIdx(idx).c, carFromIdx(idx).hex) : buildKart(KART_COLORS[idx] ? KART_COLORS[idx].hex : '#ff3b5c'); g.add(u.kartG); }
 }
 function spinKart(g, v, dt) { const k = g && g.userData.kartG; if (k) k.userData.wheels.forEach(w => w.rotation.x += v * dt / 0.22); }
 
 /* ---------- driving (movePlayer calls this) ---------- */
 function kartSteer(dt, f, s) {
   if (PL.swimming) { kartOff('Splash! You hopped out of your kart.'); return null; }
-  const boost = keys.ShiftLeft || keys.ShiftRight, max = P && P.p.race ? partyMax(boost ? 22 : 15) : boost ? 22 : 15;
+  const boost = keys.ShiftLeft || keys.ShiftRight, C = KART.car, max = P && P.p.race ? partyMax(boost ? 22 : 15) : C ? (boost ? C.boost : C.max) : boost ? 22 : 15;
   if (PL.deadT > 0) KART.v = 0;
-  else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (boost ? 16 : 10) * dt) : damp(KART.v, max, 3, dt);
+  else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (C ? C.acc * (boost ? 1.4 : 1) : boost ? 16 : 10) * dt) : damp(KART.v, max, 3, dt);
   else if (f < 0) KART.v = Math.max(-6, KART.v - 18 * dt);
   else KART.v = damp(KART.v, 0, 1.3, dt);
   // 2.1.9 drift: hold Space while turning fast on a race track. Turn sharper and slide; let go for a drift boost
-  const drift = P && P.p.race && KART.driftKey && KART.v > 9 && PL.onGround && (s || KART.driftT > 0) && KART.spinT <= 0;
+  const drift = P && (P.p.race || (C && C.drift)) && KART.driftKey && KART.v > 9 && PL.onGround && (s || KART.driftT > 0) && KART.spinT <= 0;
   if (drift) { if (!KART.driftT) KART.driftDir = Math.sign(s || 1); KART.driftT += dt; KART.v = Math.max(9, KART.v - 1.5 * dt); }
   else if (KART.driftT) { if (KART.driftT > 0.7) { KART.boostT = Math.max(KART.boostT, Math.min(1.3, 0.35 + KART.driftT * 0.4)); KART.v = Math.max(KART.v, 22); SFX.rune(); banner('', KART.driftT > 2 ? '🔥 SUPER DRIFT BOOST!' : '💨 Drift boost!', 700); } KART.driftT = 0; }
   const turn = drift ? (s ? s * 1.55 : 0) + KART.driftDir * 0.45 : s;
@@ -6434,9 +6435,10 @@ function kartSteer(dt, f, s) {
 function kartBump() { const real = Math.hypot(PL.vel.x, PL.vel.z); if (Math.abs(KART.v) > 4 && real < Math.abs(KART.v) * 0.5) { KART.v *= 0.4; SFX.hit(); } }
 function kartOn() {
   if (mode !== 'planet' || !P || PL.deadT > 0) return;
-  if (!save.kart && !P.p.race) { toast('Buy a go-kart in the Star Bits Shop (K) to drive it here. Or try one for free on the Race Planet (pause menu)!', 'bad'); return; }
+  KART.car = curCar();
+  if (!save.kart && !KART.car && !P.p.race) { toast('Buy a go-kart in the Star Bits Shop (K) to drive it here. Or try one for free on the Race Planet (pause menu)!', 'bad'); return; }
   if (BUILD.on) buildToggle();
-  KART.on = true; KART.v = 0; KART.was3rd = PL.third; PL.third = true; SFX.land(); toast(P.p.race ? 'Vroom! W/S drive, A/D steer, Shift boost, hold Space to drift, G uses a power-up.' : 'Vroom! W/S drive, A/D steer, Shift boost, Space jump. Y to hop out.');
+  KART.on = true; KART.v = 0; KART.was3rd = PL.third; PL.third = true; SFX.land(); toast(KART.car ? `${KART.car.icon} ${KART.car.name}! W/S drive, A/D steer, Shift boost${KART.car.drift ? ', hold Space to drift' : ''}. Y to hop out.` : P.p.race ? 'Vroom! W/S drive, A/D steer, Shift boost, hold Space to drift, G uses a power-up.' : 'Vroom! W/S drive, A/D steer, Shift boost, Space jump. Y to hop out.');
 }
 function kartOff(msg) { KART.on = false; KART.v = 0; if (KART.was3rd === false) PL.third = false; KART.was3rd = undefined; if (msg) toast(msg); }
 
@@ -6723,17 +6725,17 @@ function kartTick(dt) {
   if (mode !== 'planet' || !P) { KART.on = false; KART.P = null; return; }
   if (KART.P !== P) { KART.P = P; KART.on = false; KART.v = 0; if (P.p.race) raceStart(); }
   $('raceHud').hidden = !P.p.race; if (P.p.race) { raceTick(dt); padsTick(); partyTick(dt); }
-  if (PL.model) { applyKart(PL.model, KART.on ? kartColIdx() : -1); spinKart(PL.model, KART.v, dt); }
+  if (PL.model) { applyKart(PL.model, KART.on ? rideModelIdx() : -1); spinKart(PL.model, KART.v, dt); carFx(PL.model, KART.v, dt, KART.on && (keys.ShiftLeft || keys.ShiftRight) && KART.v > 20); }
   toolModel.g.visible = !KART.on;
-  for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt - 1); spinKart(r.g, r.st.mv || 0, dt); }
+  for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt >= 100 ? kt : kt - 1); spinKart(r.g, r.st.mv || 0, dt); carFx(r.g, (r.st.mv || 0) * 3, dt, false); }
 }
-function kartState() { return KART.on ? kartColIdx() + 1 : 0; }
+function kartState() { return !KART.on ? 0 : KART.car ? rideModelIdx() : kartColIdx() + 1; }
 const NO_RACE_EDIT = 'This is the Race Planet: no digging, building or bombs here. Just drive!';
 addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
   if (mode !== 'planet' || !P || uiOpen() || CHAT.open) return;
-  if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff('You hopped out of your kart.'); else kartOn(); }
-  if (P.p.race && e.code === 'Space') { e.stopImmediatePropagation(); KART.driftKey = true; return; } // on race tracks Space = drift (only jump pads make you fly)
+  if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff(KART.car ? `You hopped out of your ${KART.car.name}.` : 'You hopped out of your kart.'); else kartOn(); }
+  if ((P.p.race || (KART.on && KART.car && KART.car.drift)) && e.code === 'Space') { e.stopImmediatePropagation(); KART.driftKey = true; return; } // on race tracks Space = drift (only jump pads make you fly)
   if (P.p.race && e.code === 'KeyG' && GP.on && GP.wait > 0) { e.stopImmediatePropagation(); gpNext(); return; }
   if (P.p.race && e.code === 'KeyG') { e.stopImmediatePropagation(); partyUse(); return; } // G = use power-up
   if (P.p.race && e.code === 'KeyF') { e.stopImmediatePropagation(); partyTryStart(); return; }
@@ -6867,6 +6869,7 @@ function partyPodium() {
   const PR = PARTY.race; if (!PR || !PR.fin || PR.podium) return;
   const s = partyStandings(), all = s.every(r => r.fin);
   if (!all && nowT - PR.endT < 60) return; // wait for everyone (up to a minute)
+  if (nowT - PR.endT < 5) return; // let your own finish banner show first
   PR.podium = true; PR.podT = nowT; SFX.win();
   banner('🏆 Podium', s.slice(0, 3).map((r, i) => `${MEDAL[i]} ${r.me ? 'You' : r.n}${r.fin ? ' ' + fmtRace(r.fin) : ''}`).join('   '), 7000);
 }
@@ -6997,6 +7000,107 @@ function partyMax(max) {
   if (KART.boostT > 0) return 30;
   if (KART.magnetT > 0) return max + 7;
   return max;
+}
+/* ================= 2.2: SUPERCARS =================
+   High-tech cars bought in the Star Bits Shop (K) for getting around planets fast. Original designs, no real brands.
+   You pick your ride in the shop (go-kart or a supercar you own); Y hops in. Friends see your car.
+   Save: cars [ids], ride ('kart' or a car id). Net: kt = 100 + car index while driving a supercar. */
+const SUPERCARS = [
+  { id: 'comet', name: 'Comet', icon: '☄️', price: 700, desc: 'Very fast! A sleek orange rocket on wheels.', body: '#ff7a1a', trim: '#fff4e6', glow: '#ffb040', max: 30, boost: 40, acc: 16 },
+  { id: 'nebula', name: 'Nebula', icon: '🌌', price: 775, desc: 'Fast, grippy, and drifts like a dream (hold Space while turning).', body: '#7a3aff', trim: '#30f0d8', glow: '#30f0d8', max: 28, boost: 37, acc: 18, drift: true },
+  { id: 'quasar', name: 'Quasar', icon: '✨', price: 850, desc: 'The fastest! Glowing light trails and a huge nitro boost (Shift).', body: '#16161e', trim: '#ffcf3a', glow: '#ffe27a', max: 34, boost: 48, acc: 20, trail: true },
+];
+const carOf = id => SUPERCARS.find(c => c.id === id);
+// paint jobs for supercars (bought once, work on every supercar you own). 'stock' = each car's own color
+const CAR_COLORS = [
+  { id: 'stock', name: 'Factory color', hex: '', price: 0 },
+  { id: 'red', name: 'Racing red', hex: '#e0202a', price: 40 },
+  { id: 'blue', name: 'Ocean blue', hex: '#1a6aff', price: 40 },
+  { id: 'lime', name: 'Lime green', hex: '#3fd26a', price: 40 },
+  { id: 'pink', name: 'Hot pink', hex: '#ff4aa8', price: 40 },
+  { id: 'white', name: 'Snow white', hex: '#f2f4f8', price: 40 },
+  { id: 'black', name: 'Midnight black', hex: '#101014', price: 40 },
+  { id: 'chrome', name: 'Mirror chrome', hex: '#c8d2de', price: 100 },
+  { id: 'gold', name: 'Solid gold', hex: '#ffcf3a', price: 100 },
+];
+const carColIdx = () => Math.max(0, CAR_COLORS.findIndex(c => c.id === save.carCol));
+function carsInit() {
+  if (!Array.isArray(save.cars)) save.cars = [];
+  save.cars = save.cars.filter(id => carOf(id));
+  if (!Array.isArray(save.carCols)) save.carCols = ['stock']; if (!save.carCols.includes(save.carCol)) save.carCol = 'stock';
+  if (save.ride !== 'kart' && !save.cars.includes(save.ride)) save.ride = 'kart';
+}
+// the ride Y gives you right now (supercars are for getting around: races stay go-karts)
+function curCar() { return (!P || !P.p.race) && save.ride !== 'kart' && save.cars.includes(save.ride) ? carOf(save.ride) : null; }
+// model number: karts 0.., supercars 100 + car * 32 + paint
+function rideModelIdx() { const c = KART.car; return c ? 100 + SUPERCARS.indexOf(c) * 32 + carColIdx() : kartColIdx(); }
+function carFromIdx(idx) { const c = SUPERCARS[Math.floor((idx - 100) / 32)]; if (!c) return null; const p = CAR_COLORS[(idx - 100) % 32]; return { c, hex: p && p.hex ? p.hex : c.body }; }
+
+/* ---------- shop ---------- */
+function carShopHtml() {
+  const rideRow = (id, icon, name, extra) => {
+    const on = save.ride === id;
+    return `<div class="rec"><span style="font-size:22px">${icon}</span><div class="info"><div class="nm">${name}${on ? ' <span class="good">your ride</span>' : ''}</div>${extra}</div>${on ? '' : btn(`ride:${id}`, 'Drive this', true)}</div>`;
+  };
+  let h = `<h4>Supercars</h4><div class="sub">Super fast, super high-tech. Pick your ride, then press <kbd>Y</kbd> on any planet to hop in. Races stay go-karts so they're fair.</div>`;
+  if (save.kart || save.cars.length) h += rideRow('kart', '🏎️', 'Go-kart', '<div class="ds">The trusty kart.</div>');
+  for (const c of SUPERCARS) {
+    if (save.cars.includes(c.id)) h += rideRow(c.id, c.icon, c.name, `<div class="ds">${c.desc}</div>`);
+    else h += `<div class="rec"><span style="font-size:22px">${c.icon}</span><div class="info"><div class="nm">${c.name}</div><div class="ds">${c.desc}</div><div class="cost">✦ ${c.price}</div></div>${btn(`buycar:${c.id}`, 'Buy', save.bits >= c.price)}</div>`;
+  }
+  if (save.cars.length) {
+    h += `<h4>Supercar paint</h4><div class="sub">Buy a paint once and use it on every supercar you own.</div>` + CAR_COLORS.map(p => {
+      const own = save.carCols.includes(p.id), on = save.carCol === p.id;
+      const dot = p.hex ? `<span class="dot" style="width:18px;height:18px;border-radius:50%;background:${p.hex}"></span>` : '<span style="font-size:18px">🏁</span>';
+      return `<div class="rec">${dot}<div class="info"><div class="nm">${p.name}${on ? ' <span class="good">on</span>' : ''}</div>${own ? '' : `<div class="cost">✦ ${p.price}</div>`}</div>${own ? (on ? '' : btn(`carcol:${p.id}`, 'Use', true)) : btn(`buycarcol:${p.id}`, 'Buy', save.bits >= p.price)}</div>`;
+    }).join('');
+  }
+  return h;
+}
+function carShopAction(a, b) {
+  if (a === 'buycar') { const c = carOf(b); if (!c || save.cars.includes(c.id) || save.bits < c.price) return false; save.bits -= c.price; save.cars.push(c.id); save.ride = c.id; if (KART.on && !P.p.race) KART.car = c; SFX.win(); toast(`${c.icon} You got the ${c.name}! Press Y on a planet to drive it.`, 'gold'); return true; }
+  if (a === 'ride') { if (b !== 'kart' && !save.cars.includes(b)) return false; save.ride = b; if (KART.on) KART.car = curCar(); SFX.place(); return true; }
+  const p = CAR_COLORS.find(x => x.id === b);
+  if (a === 'buycarcol') { if (!p || save.carCols.includes(p.id) || save.bits < p.price) return false; save.bits -= p.price; save.carCols.push(p.id); save.carCol = p.id; SFX.win(); return true; }
+  if (a === 'carcol') { if (!p || !save.carCols.includes(p.id)) return false; save.carCol = p.id; SFX.place(); return true; }
+  return false;
+}
+
+/* ---------- the supercar model (front is +z) ---------- */
+function buildCar(c, hex) {
+  const g = new THREE.Group(), body = stdMat(hex || c.body, { metalness: 0.7, roughness: 0.18 }), trim = stdMat(c.trim, { metalness: 0.6, roughness: 0.25 }),
+    dark = stdMat('#15161c', { roughness: 0.55 }), chrome = stdMat('#e8eef6', { metalness: 0.95, roughness: 0.15 }),
+    glow = stdMat(c.glow, { emissive: c.glow, emissiveIntensity: 1.8 }), glass = new THREE.MeshStandardMaterial({ color: '#7ad0ff', metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.35 });
+  const box = (w, h, d, m, x, y, z, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; b.castShadow = true; g.add(b); return b; };
+  box(1.5, 0.26, 2.9, body, 0, 0.38, 0);                     // main body
+  box(1.36, 0.2, 0.9, body, 0, 0.42, 1.55, 0.22);            // long low nose
+  box(1.5, 0.16, 0.5, trim, 0, 0.3, 1.9);                    // front splitter
+  for (const sd of [-1, 1]) { box(0.2, 0.34, 2.2, body, sd * 0.72, 0.48, -0.1); box(0.04, 0.06, 2.4, glow, sd * 0.78, 0.36, 0); } // side skirts + light strips
+  box(1.1, 0.14, 1.0, body, 0, 0.58, -0.75);                  // rear deck
+  const can = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass); can.scale.set(1, 0.85, 1.6); can.position.set(0, 0.52, 0.2); g.add(can); // bubble canopy
+  box(1.7, 0.06, 0.42, trim, 0, 1.0, -1.3);                   // rear wing
+  for (const sd of [-1, 1]) box(0.06, 0.4, 0.2, dark, sd * 0.5, 0.78, -1.3);
+  box(1.3, 0.08, 0.06, glow, 0, 0.5, -1.46);                  // tail light bar
+  for (const sd of [-1, 1]) box(0.36, 0.06, 0.06, glow, sd * 0.42, 0.46, 2.0); // headlight strips
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 14), chrome); jet.rotation.x = Math.PI / 2; jet.position.set(0, 0.42, -1.55); g.add(jet);
+  const flame = glowSprite(c.glow, 1.2, 0.0); flame.position.set(0, 0.42, -1.85); g.add(flame); // nitro flame
+  const under = glowSprite(c.glow, 3.6, 0.35); under.position.set(0, 0.08, 0); under.scale.set(2.2, 3.6, 1); g.add(under); // underglow
+  const wheels = [];
+  for (const [x, z] of [[-0.78, 1.05], [0.78, 1.05], [-0.8, -0.95], [0.8, -0.95]]) {
+    const w = new THREE.Group(), r = z > 0 ? 0.3 : 0.34; w.position.set(x, r, z); g.add(w);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.28, 20), dark); t.rotation.z = Math.PI / 2; t.castShadow = true; w.add(t);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, 0.3, 6), trim); rim.rotation.z = Math.PI / 2; w.add(rim);
+    wheels.push(w);
+  }
+  g.userData.wheels = wheels; g.userData.flame = flame; g.userData.car = c;
+  addRim(g, 0.3);
+  return g;
+}
+// every frame: nitro flame + Quasar light trails
+function carFx(g, v, dt, boosting) {
+  const k = g && g.userData.kartG; if (!k || !k.userData.car) return;
+  const c = k.userData.car; k.userData.flame.material.opacity = boosting ? 0.9 : Math.min(0.35, v / 80);
+  if (c.trail && v > 14 && P && Math.random() < 0.6) { const w = _v.set(0, 0.5, -1.5).applyQuaternion(g.quaternion).add(g.position); P.parts.burst(w.x, w.y, w.z, c.glow, 2, 1.2); }
 }
 /* ================= UI: toasts, HUD, crafting, runic table, ship parts, map, title ================= */
 const GEAR_NAMES = { tool: 'mining laser', weapon: 'sword', armor: 'armor' };
@@ -7172,7 +7276,7 @@ function updateStats() {
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
 const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>K</kbd> Star Bits Shop<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
-const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>Y</kbd> <b>go-kart</b> in/out (Shift boost) · Race Planet: pause menu<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
+const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> 3rd person<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>Y</kbd> <b>go-kart / supercar</b> in/out (Shift boost) · Race Planet: pause menu<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
 function setHelp() { $('help').innerHTML = mode === 'planet' ? HELP_PLANET : HELP_SPACE; }
 
 /* ---------- title screen ---------- */
@@ -7319,7 +7423,7 @@ function cleanState(st) {
   const out = { n: cleanName(String(st.n || 'Pilot')) || 'Pilot', h: clamp(num(st.h) | 0, 0, HEROES.length - 1), m: st.m === 'p' ? 'p' : 's', pvp: st.pvp ? 1 : 0, g: (num(st.g) | 0) || CLASSIC_SEED, p: num(st.p) | 0, x: num(st.x), y: num(st.y), z: num(st.z), ry: num(st.ry), hp: num(st.hp), mv: clamp(num(st.mv), 0, 12) };
   out.co = Array.isArray(st.co) ? [clamp(num(st.co[0]) | 0, -1, HATS.length - 1), st.co[1] ? 1 : 0] : [-1, 0];
   out.pt = Array.isArray(st.pt) ? st.pt.slice(0, PET_KINDS.length).filter(p => Array.isArray(p)).map(p => [clamp(num(p[0]) | 0, 0, PET_KINDS.length - 1), clamp(num(p[1]) | 0, 0, OUTFITS.length)]) : [];
-  out.kt = clamp(num(st.kt) | 0, 0, KART_COLORS.length);
+  out.kt = num(st.kt) >= 100 ? clamp(num(st.kt) | 0, 100, 99 + SUPERCARS.length * 32) : clamp(num(st.kt) | 0, 0, KART_COLORS.length);
   out.u = String(st.u || '').replace(/[^a-z0-9]/g, '').slice(0, 16);
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];

@@ -28,6 +28,7 @@ function gpStart() { GP.on = true; GP.idx = 0; GP.times = []; GP.ptimes = []; GP
 function gpNext() { GP.wait = 0; GP.idx++; raceGo(GP.idx, true); }
 
 function kartInit() {
+  carsInit();
   save.kart = !!save.kart; if (!Array.isArray(save.kartCols)) save.kartCols = ['red'];
   if (!KART_COLORS.some(c => c.id === save.kartCol) || !save.kartCols.includes(save.kartCol)) save.kartCol = 'red';
   if (!save.raceBests || typeof save.raceBests !== 'object') save.raceBests = {};
@@ -88,21 +89,21 @@ function applyKart(g, idx) {
   if (!u.seat) { // wrap the hero's body in a group so it can sit down in the kart
     u.seat = new THREE.Group(); const kids = g.children.filter(o => !o.isSprite); kids.forEach(o => u.seat.add(o)); g.add(u.seat);
   }
-  const on = idx >= 0; u.seat.position.y = on ? 0.05 : 0; u.legL.visible = u.legR.visible = !on;
-  if (on) { u.kartG = buildKart(KART_COLORS[idx] ? KART_COLORS[idx].hex : '#ff3b5c'); g.add(u.kartG); }
+  const on = idx >= 0; u.seat.position.y = on ? (idx >= 100 ? -0.02 : 0.05) : 0; u.legL.visible = u.legR.visible = !on;
+  if (on) { u.kartG = idx >= 100 && carFromIdx(idx) ? buildCar(carFromIdx(idx).c, carFromIdx(idx).hex) : buildKart(KART_COLORS[idx] ? KART_COLORS[idx].hex : '#ff3b5c'); g.add(u.kartG); }
 }
 function spinKart(g, v, dt) { const k = g && g.userData.kartG; if (k) k.userData.wheels.forEach(w => w.rotation.x += v * dt / 0.22); }
 
 /* ---------- driving (movePlayer calls this) ---------- */
 function kartSteer(dt, f, s) {
   if (PL.swimming) { kartOff('Splash! You hopped out of your kart.'); return null; }
-  const boost = keys.ShiftLeft || keys.ShiftRight, max = P && P.p.race ? partyMax(boost ? 22 : 15) : boost ? 22 : 15;
+  const boost = keys.ShiftLeft || keys.ShiftRight, C = KART.car, max = P && P.p.race ? partyMax(boost ? 22 : 15) : C ? (boost ? C.boost : C.max) : boost ? 22 : 15;
   if (PL.deadT > 0) KART.v = 0;
-  else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (boost ? 16 : 10) * dt) : damp(KART.v, max, 3, dt);
+  else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (C ? C.acc * (boost ? 1.4 : 1) : boost ? 16 : 10) * dt) : damp(KART.v, max, 3, dt);
   else if (f < 0) KART.v = Math.max(-6, KART.v - 18 * dt);
   else KART.v = damp(KART.v, 0, 1.3, dt);
   // 2.1.9 drift: hold Space while turning fast on a race track. Turn sharper and slide; let go for a drift boost
-  const drift = P && P.p.race && KART.driftKey && KART.v > 9 && PL.onGround && (s || KART.driftT > 0) && KART.spinT <= 0;
+  const drift = P && (P.p.race || (C && C.drift)) && KART.driftKey && KART.v > 9 && PL.onGround && (s || KART.driftT > 0) && KART.spinT <= 0;
   if (drift) { if (!KART.driftT) KART.driftDir = Math.sign(s || 1); KART.driftT += dt; KART.v = Math.max(9, KART.v - 1.5 * dt); }
   else if (KART.driftT) { if (KART.driftT > 0.7) { KART.boostT = Math.max(KART.boostT, Math.min(1.3, 0.35 + KART.driftT * 0.4)); KART.v = Math.max(KART.v, 22); SFX.rune(); banner('', KART.driftT > 2 ? '🔥 SUPER DRIFT BOOST!' : '💨 Drift boost!', 700); } KART.driftT = 0; }
   const turn = drift ? (s ? s * 1.55 : 0) + KART.driftDir * 0.45 : s;
@@ -116,9 +117,10 @@ function kartSteer(dt, f, s) {
 function kartBump() { const real = Math.hypot(PL.vel.x, PL.vel.z); if (Math.abs(KART.v) > 4 && real < Math.abs(KART.v) * 0.5) { KART.v *= 0.4; SFX.hit(); } }
 function kartOn() {
   if (mode !== 'planet' || !P || PL.deadT > 0) return;
-  if (!save.kart && !P.p.race) { toast('Buy a go-kart in the Star Bits Shop (K) to drive it here. Or try one for free on the Race Planet (pause menu)!', 'bad'); return; }
+  KART.car = curCar();
+  if (!save.kart && !KART.car && !P.p.race) { toast('Buy a go-kart in the Star Bits Shop (K) to drive it here. Or try one for free on the Race Planet (pause menu)!', 'bad'); return; }
   if (BUILD.on) buildToggle();
-  KART.on = true; KART.v = 0; KART.was3rd = PL.third; PL.third = true; SFX.land(); toast(P.p.race ? 'Vroom! W/S drive, A/D steer, Shift boost, hold Space to drift, G uses a power-up.' : 'Vroom! W/S drive, A/D steer, Shift boost, Space jump. Y to hop out.');
+  KART.on = true; KART.v = 0; KART.was3rd = PL.third; PL.third = true; SFX.land(); toast(KART.car ? `${KART.car.icon} ${KART.car.name}! W/S drive, A/D steer, Shift boost${KART.car.drift ? ', hold Space to drift' : ''}. Y to hop out.` : P.p.race ? 'Vroom! W/S drive, A/D steer, Shift boost, hold Space to drift, G uses a power-up.' : 'Vroom! W/S drive, A/D steer, Shift boost, Space jump. Y to hop out.');
 }
 function kartOff(msg) { KART.on = false; KART.v = 0; if (KART.was3rd === false) PL.third = false; KART.was3rd = undefined; if (msg) toast(msg); }
 
@@ -405,17 +407,17 @@ function kartTick(dt) {
   if (mode !== 'planet' || !P) { KART.on = false; KART.P = null; return; }
   if (KART.P !== P) { KART.P = P; KART.on = false; KART.v = 0; if (P.p.race) raceStart(); }
   $('raceHud').hidden = !P.p.race; if (P.p.race) { raceTick(dt); padsTick(); partyTick(dt); }
-  if (PL.model) { applyKart(PL.model, KART.on ? kartColIdx() : -1); spinKart(PL.model, KART.v, dt); }
+  if (PL.model) { applyKart(PL.model, KART.on ? rideModelIdx() : -1); spinKart(PL.model, KART.v, dt); carFx(PL.model, KART.v, dt, KART.on && (keys.ShiftLeft || keys.ShiftRight) && KART.v > 20); }
   toolModel.g.visible = !KART.on;
-  for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt - 1); spinKart(r.g, r.st.mv || 0, dt); }
+  for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt >= 100 ? kt : kt - 1); spinKart(r.g, r.st.mv || 0, dt); carFx(r.g, (r.st.mv || 0) * 3, dt, false); }
 }
-function kartState() { return KART.on ? kartColIdx() + 1 : 0; }
+function kartState() { return !KART.on ? 0 : KART.car ? rideModelIdx() : kartColIdx() + 1; }
 const NO_RACE_EDIT = 'This is the Race Planet: no digging, building or bombs here. Just drive!';
 addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
   if (mode !== 'planet' || !P || uiOpen() || CHAT.open) return;
-  if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff('You hopped out of your kart.'); else kartOn(); }
-  if (P.p.race && e.code === 'Space') { e.stopImmediatePropagation(); KART.driftKey = true; return; } // on race tracks Space = drift (only jump pads make you fly)
+  if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff(KART.car ? `You hopped out of your ${KART.car.name}.` : 'You hopped out of your kart.'); else kartOn(); }
+  if ((P.p.race || (KART.on && KART.car && KART.car.drift)) && e.code === 'Space') { e.stopImmediatePropagation(); KART.driftKey = true; return; } // on race tracks Space = drift (only jump pads make you fly)
   if (P.p.race && e.code === 'KeyG' && GP.on && GP.wait > 0) { e.stopImmediatePropagation(); gpNext(); return; }
   if (P.p.race && e.code === 'KeyG') { e.stopImmediatePropagation(); partyUse(); return; } // G = use power-up
   if (P.p.race && e.code === 'KeyF') { e.stopImmediatePropagation(); partyTryStart(); return; }

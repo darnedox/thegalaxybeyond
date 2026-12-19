@@ -25,7 +25,7 @@ function cleanState(st) {
   const out = { n: cleanName(String(st.n || 'Pilot')) || 'Pilot', h: clamp(num(st.h) | 0, 0, HEROES.length - 1), m: st.m === 'p' ? 'p' : 's', pvp: st.pvp ? 1 : 0, g: (num(st.g) | 0) || CLASSIC_SEED, p: num(st.p) | 0, x: num(st.x), y: num(st.y), z: num(st.z), ry: num(st.ry), hp: num(st.hp), mv: clamp(num(st.mv), 0, 12) };
   out.co = Array.isArray(st.co) ? [clamp(num(st.co[0]) | 0, -1, HATS.length - 1), st.co[1] ? 1 : 0] : [-1, 0];
   out.pt = Array.isArray(st.pt) ? st.pt.slice(0, PET_KINDS.length).filter(p => Array.isArray(p)).map(p => [clamp(num(p[0]) | 0, 0, PET_KINDS.length - 1), clamp(num(p[1]) | 0, 0, OUTFITS.length)]) : [];
-  out.kt = clamp(num(st.kt) | 0, 0, KART_COLORS.length);
+  out.kt = num(st.kt) >= 100 ? clamp(num(st.kt) | 0, 100, 99 + SUPERCARS.length * 32) : clamp(num(st.kt) | 0, 0, KART_COLORS.length);
   out.u = String(st.u || '').replace(/[^a-z0-9]/g, '').slice(0, 16);
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];

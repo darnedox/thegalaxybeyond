@@ -117,6 +117,7 @@ function partyPodium() {
   const PR = PARTY.race; if (!PR || !PR.fin || PR.podium) return;
   const s = partyStandings(), all = s.every(r => r.fin);
   if (!all && nowT - PR.endT < 60) return; // wait for everyone (up to a minute)
+  if (nowT - PR.endT < 5) return; // let your own finish banner show first
   PR.podium = true; PR.podT = nowT; SFX.win();
   banner('🏆 Podium', s.slice(0, 3).map((r, i) => `${MEDAL[i]} ${r.me ? 'You' : r.n}${r.fin ? ' ' + fmtRace(r.fin) : ''}`).join('   '), 7000);
 }
