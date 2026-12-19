@@ -16,6 +16,7 @@ function myState() {
   NET.hits = NET.hits.filter(h => nowT - h.t < 1.2); s.hits = NET.hits.map(h => ({ to: h.to, d: h.d, s: h.s }));
   const c = chatOutgoing(); if (c.length) s.c = c;
   if (NET.mode === 'room') { const e = editsOutgoing(); if (e.length) s.ed = e; }
+  Object.assign(s, partyNetState());
   return s;
 }
 function cleanState(st) {
@@ -29,6 +30,7 @@ function cleanState(st) {
   if (Array.isArray(st.q) && st.q.length === 4) out.q = st.q.map(num);
   out.hits = Array.isArray(st.hits) ? st.hits.slice(0, 20).filter(h => h && typeof h === 'object').map(h => ({ to: String(h.to || ''), d: clamp(num(h.d), 0, 200), s: num(h.s) })) : [];
   out.c = Array.isArray(st.c) ? st.c.slice(0, 4).filter(c => c && typeof c === 'object').map(c => ({ s: num(c.s), m: String(c.m || '').slice(0, CHAT_MAX) })) : [];
+  partyNetClean(st, out);
   return out;
 }
 function onPeerState(id, raw) {
@@ -36,7 +38,7 @@ function onPeerState(id, raw) {
   const known = NET.peers.has(id);
   NET.peers.set(id, { st, t: nowT });
   if (!known) { toast(`${st.n} joined the lobby!`, 'good'); netBadge(); if (st.g !== GALAXY_SEED) setTimeout(() => toast(`${st.n} is in galaxy seed ${st.g}, you are in ${GALAXY_SEED}. Use the same seed (New galaxy on the title screen) to explore planets together!`, 'gold'), 1500); }
-  chatIncoming(id, st); editsIncoming(id, st, raw);
+  chatIncoming(id, st); editsIncoming(id, st, raw); partyNetIncoming(id, st);
   // PvP hits aimed at me (only counts when both players turned PvP on)
   const seen = NET.seen[id] || (NET.seen[id] = new Set());
   for (const h of st.hits) {

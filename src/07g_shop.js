@@ -196,5 +196,5 @@ addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
   if (mode !== 'space' && mode !== 'planet') return;
   if (e.code === 'KeyK' && !CHAT.open) { e.stopImmediatePropagation(); if (!$('shopBox').hidden) { hideSheet('shopBox'); requestLock(); } else if (!uiOpen()) openShop(); }
-  if (e.code === 'KeyG' && mode === 'planet' && !BUILD.on && !uiOpen() && !CHAT.open) { e.stopImmediatePropagation(); throwBomb(); }
+  if (e.code === 'KeyG' && mode === 'planet' && !(P && P.p.race) && !BUILD.on && !uiOpen() && !CHAT.open) { e.stopImmediatePropagation(); throwBomb(); }
 }, true);

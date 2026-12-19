@@ -15,9 +15,16 @@ const KART_COLORS = [
   { id: 'purple', name: 'Galaxy purple', hex: '#a65aff', price: 20 },
   { id: 'gold', name: 'Gold', hex: '#ffcf3a', price: 50 },
 ];
-const raceLaps = () => save.raceMode === 5 ? 5 : ((P && P.p.race && RACE_TRACKS[P.p.track].laps) || 3); // 2.1.7: laps per track (4+ min races); 2.1.8: 5 lap mode
+const raceLaps = () => (P && P.p.race && RACE_TRACKS[P.p.track].path) ? 1 : save.raceMode === 5 ? 5 : ((P && P.p.race && RACE_TRACKS[P.p.track].laps) || 3); // 2.1.7: laps per track (4+ min races); 2.1.8: 5 lap mode
 const raceKey = id => save.raceMode === 5 ? id + '_5' : id; // 5 lap mode keeps its own best times
-const KART = { on: false, v: 0, P: null };
+const KART = { on: false, v: 0, P: null, driftT: 0 };
+// 2.1.9 Grand Prix: race all 4 tracks in a row with a 3 minute break between them. Total time is your score.
+const GP_BREAK = 180;
+const GP = { on: false, idx: 0, times: [], wait: 0 };
+const RACE_N = 4; // real tracks; RACE_TRACKS after these are Grand Prix pathways
+const gpKey = () => 'gp' + (save.raceMode === 5 ? '_5' : '');
+function gpStart() { GP.on = true; GP.idx = 0; GP.times = []; GP.wait = 0; raceGo(0, true); }
+function gpNext() { GP.wait = 0; GP.idx++; raceGo(GP.idx, true); }
 
 function kartInit() {
   save.kart = !!save.kart; if (!Array.isArray(save.kartCols)) save.kartCols = ['red'];
@@ -27,7 +34,7 @@ function kartInit() {
   const hud = document.createElement('div'); hud.id = 'raceHud'; hud.hidden = true; $('planetHud').appendChild(hud);
   $('bRace').addEventListener('click', goRacePlanet);
   if (!SHEETS.includes('raceBox')) SHEETS.push('raceBox');
-  $('raceBox').addEventListener('click', e => { const m = e.target.closest('[data-rmode]'); if (m) { save.raceMode = +m.dataset.rmode; writeSave(); openRacePicker(); if (P && P.p.race && P.race.run) raceStart(); return; } const b = e.target.closest('[data-trk]'); if (b) raceGo(+b.dataset.trk); if (e.target.closest('.close')) { hideSheet('raceBox'); requestLock(); } });
+  $('raceBox').addEventListener('click', e => { const m = e.target.closest('[data-rmode]'); if (m) { save.raceMode = +m.dataset.rmode; writeSave(); GP.on = false; openRacePicker(); if (P && P.p.race && P.race.run) raceStart(); return; } if (e.target.closest('[data-gp]')) { gpStart(); return; } const b = e.target.closest('[data-trk]'); if (b) raceGo(+b.dataset.trk); if (e.target.closest('.close')) { hideSheet('raceBox'); requestLock(); } });
 }
 function kartColIdx() { return Math.max(0, KART_COLORS.findIndex(c => c.id === save.kartCol)); }
 
@@ -88,13 +95,21 @@ function spinKart(g, v, dt) { const k = g && g.userData.kartG; if (k) k.userData
 /* ---------- driving (movePlayer calls this) ---------- */
 function kartSteer(dt, f, s) {
   if (PL.swimming) { kartOff('Splash! You hopped out of your kart.'); return null; }
-  const boost = keys.ShiftLeft || keys.ShiftRight, max = boost ? 22 : 15;
+  const boost = keys.ShiftLeft || keys.ShiftRight, max = P && P.p.race ? partyMax(boost ? 22 : 15) : boost ? 22 : 15;
   if (PL.deadT > 0) KART.v = 0;
   else if (f > 0) KART.v = KART.v < max ? Math.min(max, KART.v + (boost ? 16 : 10) * dt) : damp(KART.v, max, 3, dt);
   else if (f < 0) KART.v = Math.max(-6, KART.v - 18 * dt);
   else KART.v = damp(KART.v, 0, 1.3, dt);
-  if (s) PL.yaw -= s * 2.1 * dt * Math.sign(KART.v || 1) * Math.min(1, Math.abs(KART.v) / 3 + 0.25);
-  return [-Math.sin(PL.yaw) * KART.v, -Math.cos(PL.yaw) * KART.v];
+  // 2.1.9 drift: hold Space while turning fast on a race track. Turn sharper and slide; let go for a drift boost
+  const drift = P && P.p.race && KART.driftKey && KART.v > 9 && PL.onGround && (s || KART.driftT > 0) && KART.spinT <= 0;
+  if (drift) { if (!KART.driftT) KART.driftDir = Math.sign(s || 1); KART.driftT += dt; KART.v = Math.max(9, KART.v - 1.5 * dt); }
+  else if (KART.driftT) { if (KART.driftT > 0.7) { KART.boostT = Math.max(KART.boostT, Math.min(1.3, 0.35 + KART.driftT * 0.4)); KART.v = Math.max(KART.v, 22); SFX.rune(); banner('', KART.driftT > 2 ? '🔥 SUPER DRIFT BOOST!' : '💨 Drift boost!', 700); } KART.driftT = 0; }
+  const turn = drift ? (s ? s * 1.55 : 0) + KART.driftDir * 0.45 : s;
+  if (turn) PL.yaw -= turn * 2.1 * dt * Math.sign(KART.v || 1) * Math.min(1, Math.abs(KART.v) / 3 + 0.25);
+  // while drifting the kart slides: it moves in a direction that lags behind where it points
+  if (KART.vyaw === undefined || !drift) KART.vyaw = PL.yaw; else { let d = PL.yaw - KART.vyaw; d = Math.atan2(Math.sin(d), Math.cos(d)); KART.vyaw += d * Math.min(1, 4 * dt); }
+  if (drift && Math.random() < 0.5) { const c = KART.driftT > 2 ? '#ff8a2a' : KART.driftT > 0.7 ? '#4ab8ff' : '#dddddd'; P.parts.burst(PL.pos.x + Math.sin(PL.yaw) * 0.9, PL.pos.y - 0.7, PL.pos.z + Math.cos(PL.yaw) * 0.9, c, 3, 3); }
+  return [-Math.sin(KART.vyaw) * KART.v, -Math.cos(KART.vyaw) * KART.v];
 }
 // after moving: if the kart hit a wall, lose speed
 function kartBump() { const real = Math.hypot(PL.vel.x, PL.vel.z); if (Math.abs(KART.v) > 4 && real < Math.abs(KART.v) * 0.5) { KART.v *= 0.4; SFX.hit(); } }
@@ -102,7 +117,7 @@ function kartOn() {
   if (mode !== 'planet' || !P || PL.deadT > 0) return;
   if (!save.kart && !P.p.race) { toast('Buy a go-kart in the Star Bits Shop (K) to drive it here. Or try one for free on the Race Planet (pause menu)!', 'bad'); return; }
   if (BUILD.on) buildToggle();
-  KART.on = true; KART.v = 0; KART.was3rd = PL.third; PL.third = true; SFX.land(); toast('Vroom! W/S drive, A/D steer, Shift boost, Space jump. Y to hop out.');
+  KART.on = true; KART.v = 0; KART.was3rd = PL.third; PL.third = true; SFX.land(); toast(P.p.race ? 'Vroom! W/S drive, A/D steer, Shift boost, hold Space to drift, G uses a power-up.' : 'Vroom! W/S drive, A/D steer, Shift boost, Space jump. Y to hop out.');
 }
 function kartOff(msg) { KART.on = false; KART.v = 0; if (KART.was3rd === false) PL.third = false; KART.was3rd = undefined; if (msg) toast(msg); }
 
@@ -126,6 +141,16 @@ const RACE_TRACKS = [
   { id: 'classic', laps: 8, name: 'Sunny Grand Prix', icon: '☀️', desc: 'A sunny Grand Prix: S-bends, a hairpin, a tunnel and two sneaky shortcuts.',
     theme: { road: '#5a5e68' }, pts: [[24,112,0],[44,104,0],[62,112,0],[80,104,0],[100,110,0],[114,98,0],[106,82,0],[116,64,0,1],[106,46,0],[114,28,0],[100,14,0],[80,22,0],[60,14,0],[40,22,0],[18,16,0],[12,32,0],[28,40,0],[50,36,0],[74,38,0],[88,48,0],[76,56,0],[54,50,0],[32,54,0],[26,70,0],[46,70,0],[70,68,0],[86,76,0],[74,90,0],[52,88,0],[30,92,0],[16,82,0],[12,98,0]],
     cuts: [[[80,104,0],[90,92,0],[106,82,0]],[[40,22,0],[28,26,0],[12,32,0]]], ramps: [10, 28], gaps: [2, 12, 24] },
+  // 2.1.9 Grand Prix pathways: the road you drive between races (not in the track picker)
+  { id: 'path1', path: true, laps: 1, name: 'Sunset Trail', icon: '🌅', desc: 'The road from the canyon to the neon city.',
+    theme: { top: '#c98a5a', soil: '#8a5a4a', rock: '#9a6a5a', road: '#4a4048', skyTop: '#3a3a90', skyBot: '#ff9a6a' },
+    pts: [[30.0,109.7,3.9],[44.8,110.8,6.0],[59.6,107.8,4.8],[74.4,105.1,1.7],[89.2,106.6,0.0],[104.0,110.2,1.6],[114,98,1.6],[104.0,91.0,5.7],[89.2,88.7,3.1],[74.4,85.4,0.4],[59.6,85.9,0.5],[44.8,89.5,3.3],[30.0,90.9,5.8],[22,78,5.8],[30.0,69.5,1.4],[44.8,65.9,0.0],[59.6,65.3,1.9],[74.4,68.6,5.0],[89.2,71.0,5.9],[104.0,69.0,3.7],[114,58,3.7],[104.0,46.7,0.7],[89.2,45.1,3.6],[74.4,47.8,5.9],[59.6,50.8,5.0],[44.8,49.8,1.9],[30.0,46.1,0.0],[22,38,0.0],[30.0,25.0,5.2],[44.8,26.9,5.8],[59.6,30.4,3.4],[74.4,30.4,0.5],[89.2,26.9,0.4],[104.0,25.0,3.1],[110,14,0],[90,8,0],[64,10,0],[38,8,0],[14,12,0],[6,34,0],[8,58,1],[6,82,0],[10,104,0],[18,114,0]], cuts: [], ramps: [], gaps: [] },
+  { id: 'path2', path: true, laps: 1, name: 'Starlight Pass', icon: '✨', desc: 'The road from the neon city up to the snowy peaks.',
+    theme: { top: '#b8b8e8', soil: '#7a7aa8', rock: '#8a8ab0', road: '#3a3a55', skyTop: '#20206a', skyBot: '#8a8ad8', stars: true },
+    pts: [[30.0,106.8,5.4],[44.8,106.1,3.1],[59.6,108.2,0.5],[74.4,110.0,0.3],[89.2,108.8,2.8],[104.0,106.5,5.2],[114,98,5.2],[104.0,86.0,1.5],[89.2,87.6,0.0],[74.4,89.8,1.5],[59.6,89.3,4.3],[44.8,86.9,5.5],[30.0,86.1,3.6],[22,78,3.6],[30.0,67.1,0.5],[44.8,69.5,3.1],[59.6,69.7,5.3],[74.4,67.5,4.8],[89.2,66.0,2.0],[104.0,67.5,0.1],[114,58,0.1],[104.0,49.0,4.6],[89.2,49.9,5.4],[74.4,48.0,3.4],[59.6,46.1,0.6],[44.8,46.9,0.2],[30.0,49.3,2.6],[22,38,2.6],[30.0,30.0,4.6],[44.8,28.6,1.7],[59.6,26.3,0.0],[74.4,26.5,1.3],[89.2,28.8,4.1],[104.0,30.0,5.5],[110,14,0],[90,8,0],[64,10,0],[38,8,0],[14,12,0],[6,34,0],[8,58,1],[6,82,0],[10,104,0],[18,114,0]], cuts: [], ramps: [], gaps: [] },
+  { id: 'path3', path: true, laps: 1, name: 'Meadow Road', icon: '🌼', desc: 'The road down from the snow to the sunny Grand Prix.',
+    theme: { top: '#7ad86a', soil: '#8a6a4a', rock: '#9aa0a8', road: '#55585f', skyTop: '#4aa0f0', skyBot: '#e8f6ff' },
+    pts: [[30.0,107.7,2.1],[44.8,111.3,0.3],[59.6,110.0,0.3],[74.4,105.8,2.2],[89.2,104.8,3.9],[104.0,108.5,3.5],[114,98,3.5],[104.0,90.8,0.0],[89.2,90.8,1.3],[74.4,86.7,3.3],[59.6,84.5,3.9],[44.8,87.4,2.4],[30.0,91.2,0.5],[22,78,0.5],[30.0,71.3,2.4],[44.8,67.7,3.9],[59.6,64.6,3.3],[74.4,66.4,1.3],[89.2,70.6,0.0],[104.0,71.0,0.9],[114,58,0.9],[104.0,48.8,3.9],[89.2,44.9,2.2],[74.4,45.6,0.3],[59.6,49.8,0.2],[44.8,51.4,2.1],[30.0,48.0,3.8],[22,38,3.8],[30.0,25.6,1.1],[44.8,24.9,0.0],[59.6,28.8,1.1],[74.4,31.5,3.2],[89.2,29.1,4.0],[104.0,25.1,2.6],[110,14,0],[90,8,0],[64,10,0],[38,8,0],[14,12,0],[6,34,0],[8,58,1],[6,82,0],[10,104,0],[18,114,0]], cuts: [], ramps: [], gaps: [] },
 ];
 const RACE_PLANETS = RACE_TRACKS.map((t, i) => ({ id: -20 - i, race: true, track: i, name: t.name, tier: 1, boss: false, seed: 4242 + i, radius: 300, pos: new V3(), minerals: [0, 1, 2, 3],
   theme: Object.assign({}, EARTH.theme, { key: 'race', label: 'Race Planet', top: '#4fc85a', skyTop: '#2f7ae8', skyBot: '#ffe2b8' }, t.theme) }));
@@ -164,14 +189,17 @@ function openRacePicker() {
   const box = $('raceBox'); if (!box) return;
   const five = save.raceMode === 5;
   box.querySelectorAll('[data-rmode]').forEach(b => b.classList.toggle('on', +b.dataset.rmode === (five ? 5 : 0)));
-  box.querySelector('.list').innerHTML = RACE_TRACKS.map((t, i) => {
+  box.querySelector('.list').innerHTML = RACE_TRACKS.slice(0, RACE_N).map((t, i) => {
     const best = save.raceBests[raceKey(t.id)], here = P && P.p.race && P.p.track === i;
     return `<div class="rec"><span style="font-size:26px">${t.icon}</span><div class="info"><div class="nm">${t.name}${here ? ' <span class="good">you are here</span>' : ''}</div><div class="ds">${t.desc}</div><div class="cost">${five ? 5 : t.laps} laps · ${best ? '🏆 Best ' + fmtRace(best) : 'No best time yet'}</div></div><button class="btn" type="button" data-trk="${i}">${here ? 'Restart' : 'Race!'}</button></div>`;
-  }).join('');
+  }).join('') + (() => {
+    const gb = save.raceBests[gpKey()], here = GP.on && P && P.p.race;
+    return `<div class="rec" style="border:1px solid #ffcf3a55"><span style="font-size:26px">🏆</span><div class="info"><div class="nm">Grand Prix${here ? ' <span class="good">racing now</span>' : ''}</div><div class="ds">Race all 4 tracks in a row, with a 3 minute break between each one. Your total time is your score!</div><div class="cost">${five ? '5 laps each' : 'Full races'} · ${gb ? '🏆 Best ' + fmtRace(gb) : 'No best time yet'}</div></div><button class="btn" type="button" data-gp="1">${here ? 'Restart' : 'Start!'}</button></div>`;
+  })();
   showSheet('raceBox');
 }
-function raceGo(i) {
-  hideSheet('raceBox'); RACE_TRACK_PICK = i;
+function raceGo(i, gp) {
+  hideSheet('raceBox'); RACE_TRACK_PICK = i; if (!gp) GP.on = false; // picking one track ends a Grand Prix
   if (P && P.p.race && P.p.track === i) { raceStart(); requestLock(); return; }
   fadeTo(() => { enterPlanet(RACE_PLANETS[i], new V3(0, 1, 0)); setHelp(); requestLock(); });
 }
@@ -253,7 +281,29 @@ function raceStart() { // put you in a kart just behind the start line, facing t
   P.race = { lap: 0, t: 0, run: false, sec: 7, cps: new Set(), wrongT: 0, i: T.S.length - 12 };
   KART.on = true; KART.v = 0; PL.third = true; padsBuild();
   const best = save.raceBests[raceKey(RACE_TRACKS[P.p.track].id)];
-  banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${raceLaps()} laps! Hit the jump pads to fly over the gaps. ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
+  const onPath = RACE_TRACKS[P.p.track].path;
+  if (GP.on && P.p.track !== (GP.wait > 0 ? RACE_N + GP.idx : GP.idx)) GP.on = false; // left the Grand Prix
+  if (onPath) { if (!GP.on) { raceGo(0); return; } banner(`${RACE_TRACKS[P.p.track].icon} ${RACE_TRACKS[P.p.track].name}`, `Break time! Cruise to the gate to start ${RACE_TRACKS[GP.idx + 1].name}. You get warped there in 3 minutes anyway. G = skip.`, 5000); return; }
+  if (GP.on) { banner(`🏆 Grand Prix · Race ${GP.idx + 1} of 4: ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start. ${raceLaps()} laps!`, 4200); return; }
+  banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${raceLaps()} laps! Hit the jump pads to fly over the gaps. Hold Space to drift, G uses power-ups. ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
+}
+function gpFinishRace(t) {
+  GP.times[GP.idx] = t; const tot = GP.times.reduce((a, b) => a + b, 0);
+  if (GP.idx < RACE_N - 1) {
+    GP.wait = GP_BREAK; const at = GP.idx;
+    setTimeout(() => { if (GP.on && GP.idx === at && GP.wait > 0) raceGo(RACE_N + at, true); }, 4500); // drive the pathway to the next track
+  } else {
+    const k = gpKey(), old = save.raceBests[k], best = !old || tot < old; if (best) { save.raceBests[k] = tot; writeSave(); }
+    GP.on = false;
+    setTimeout(() => { SFX.win(); banner(best ? '🏆 GRAND PRIX CHAMPION! NEW BEST!' : '🏆 Grand Prix complete!', `Total time ${fmtRace(tot)}${best ? '' : ' · best ' + fmtRace(old)}. ` + GP.times.map((x, j) => RACE_TRACKS[j].name + ' ' + fmtRace(x)).join(' · '), 9000); }, 5200);
+  }
+}
+function gpHud() {
+  const R = P.race, tot = GP.times.reduce((a, b) => a + (b || 0), 0) + (R && R.run ? R.t : 0);
+  $('raceHud').innerHTML = GP.wait > 0
+    ? `${RACE_TRACKS[P.p.track].path ? '🛣️ Pathway to ' + RACE_TRACKS[GP.idx + 1].name + ' · warp' : '☕ Next race'} in <b>${fmtRace(Math.max(0, GP.wait)).replace(/\.\d$/, '')}</b> · G = go now · total ${fmtRace(tot)}`
+    : `🏆 GP race ${GP.idx + 1}/4 · ` + (R && R.run ? `Lap <b>${R.lap}/${raceLaps()}</b> · <b>${fmtRace(R.t)}</b>` : 'Drive through the checkered line to start') + ` · total <b>${fmtRace(tot)}</b>`;
+  if (PARTY.item) $('raceHud').innerHTML += ` · ${PARTY.item.icon} <b>${PARTY.item.name}</b> (G to use)`;
 }
 const fmtRace = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 // which road sample are you nearest? (looks near the last one first, so bridges and crossings don't confuse it)
@@ -268,6 +318,7 @@ const RACE_SECS = 8;
 function raceTick(dt) {
   const R = P.race; if (!R) return; const T = curTrack();
   if (R.run) R.t += dt;
+  if (GP.on && GP.wait > 0) { GP.wait -= dt; if (GP.wait <= 0) { gpNext(); return gpHud(); } }
   const i = trackNearest(T, R);
   if (PL.pos.y < RACE_G + T.S[R.i].y - 2.5) { // fell into a gap
     const n = T.S.length, j = (R.i - 30 + n) % n, s = T.S[j];
@@ -280,12 +331,15 @@ function raceTick(dt) {
       const ahead = (sec - R.sec + RACE_SECS) % RACE_SECS;
       if (ahead >= 1 && ahead <= 3) { // forward (shortcuts can skip a sector or two)
         if (sec === 0 || (R.sec > sec)) { // crossed the start line
-          if (!R.run) { R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); banner('GO!', `Lap 1 of ${raceLaps()}`, 1200); raceMusicStart(); }
+          if (!R.run && GP.on && !RACE_TRACKS[P.p.track].path && (GP.times.length > GP.idx || P.p.track !== GP.idx)) { /* this Grand Prix race is done */ }
+          else if (!R.run) { PARTY.race = null; R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); if (RACE_TRACKS[P.p.track].path) toast('Cruise to the checkered gate!'); else { banner('GO!', `Lap 1 of ${raceLaps()}`, 1200); } raceMusicStart(); }
           else if (R.cps.size >= RACE_SECS - 4) {
-            if (R.lap >= raceLaps()) {
+            if (RACE_TRACKS[P.p.track].path) { R.run = false; if (GP.on && GP.wait > 0) { SFX.win(); banner('🏁 Next race!', RACE_TRACKS[GP.idx + 1].name, 1500); gpNext(); } }
+            else if (R.lap >= raceLaps()) {
               const id = raceKey(RACE_TRACKS[P.p.track].id), t = R.t, old = save.raceBests[id], best = !old || t < old; if (best) { save.raceBests[id] = t; writeSave(); }
               SFX.win(); banner(best ? '🏆 NEW BEST TIME!' : '🏁 Finish!', `${fmtRace(t)}${best ? '' : ' · best ' + fmtRace(old)}. Drive through the line again to race again!`, 5000);
               R.run = false; R.lap = 0;
+              if (GP.on) gpFinishRace(t); partyFinished(t);
             } else { R.lap++; SFX.orb(); banner(R.lap === raceLaps() ? 'Final lap!' : `Lap ${R.lap} of ${raceLaps()}`, fmtRace(R.t), 1300); }
           }
           R.cps.clear(); if (sec !== 0) R.cps.add(sec);
@@ -294,8 +348,9 @@ function raceTick(dt) {
       R.sec = sec;
     }
   }
+  if (GP.on) return gpHud();
   const best = save.raceBests[raceKey(RACE_TRACKS[P.p.track].id)];
-  $('raceHud').innerHTML = (R.run ? `🏁 Lap <b>${R.lap}/${raceLaps()}</b> · <b>${fmtRace(R.t)}</b>` : `🏁 Drive through the checkered line to start`) + (best ? ` · best ${fmtRace(best)}` : '');
+  $('raceHud').innerHTML = (R.run ? `🏁 Lap <b>${R.lap}/${raceLaps()}</b> · <b>${fmtRace(R.t)}</b>` : PARTY.race ? '🏁' : `🏁 Drive through the checkered line to start`) + (best ? ` · best ${fmtRace(best)}` : '') + partyHud();
 }
 
 /* ---------- jump pads: built into the tracks, launch karts only ---------- */
@@ -339,7 +394,7 @@ function padsTick() {
 function kartTick(dt) {
   if (mode !== 'planet' || !P) { KART.on = false; KART.P = null; return; }
   if (KART.P !== P) { KART.P = P; KART.on = false; KART.v = 0; if (P.p.race) raceStart(); }
-  $('raceHud').hidden = !P.p.race; if (P.p.race) { raceTick(dt); padsTick(); }
+  $('raceHud').hidden = !P.p.race; if (P.p.race) { raceTick(dt); padsTick(); partyTick(dt); }
   if (PL.model) { applyKart(PL.model, KART.on ? kartColIdx() : -1); spinKart(PL.model, KART.v, dt); }
   toolModel.g.visible = !KART.on;
   for (const [, r] of P.remote) { const kt = r.st.kt | 0; applyKart(r.g, kt - 1); spinKart(r.g, r.st.mv || 0, dt); }
@@ -350,12 +405,18 @@ addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
   if (mode !== 'planet' || !P || uiOpen() || CHAT.open) return;
   if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff('You hopped out of your kart.'); else kartOn(); }
-  if (P.p.race && e.code === 'Space') { e.stopImmediatePropagation(); return; } // on race tracks only jump pads make you fly
+  if (P.p.race && e.code === 'Space') { e.stopImmediatePropagation(); KART.driftKey = true; return; } // on race tracks Space = drift (only jump pads make you fly)
+  if (P.p.race && e.code === 'KeyG' && GP.on && GP.wait > 0) { e.stopImmediatePropagation(); gpNext(); return; }
+  if (P.p.race && e.code === 'KeyG') { e.stopImmediatePropagation(); partyUse(); return; } // G = use power-up
+  if (P.p.race && e.code === 'KeyF') { e.stopImmediatePropagation(); partyTryStart(); return; }
+  if (P.p.race && e.code === 'KeyE') { e.stopImmediatePropagation(); partyUse(); return; }
   if (P.p.race && ['KeyB', 'KeyG', 'KeyH'].includes(e.code)) { e.stopImmediatePropagation(); toast(NO_RACE_EDIT); }
   if (KART.on && ['KeyB', 'KeyG', 'KeyH', 'KeyR'].includes(e.code) && !P.p.race) { e.stopImmediatePropagation(); toast('Hop out of your kart first (Y).'); }
 }, true);
+addEventListener('keyup', e => { if (e.code === 'Space') KART.driftKey = false; }, true);
+addEventListener('blur', () => { KART.driftKey = false; });
 // no mining, building or fighting while driving, and never on the Race Planet
 addEventListener('mousedown', e => {
   if (mode !== 'planet' || !P || uiOpen() || !locked && !lockFailed) return;
-  if (KART.on || P.p.race) { e.stopImmediatePropagation(); mouse.L = mouse.R = false; }
+  if (KART.on || P.p.race) { e.stopImmediatePropagation(); mouse.L = mouse.R = false; if (P.p.race && e.button === 0) partyUse(); }
 }, true);
