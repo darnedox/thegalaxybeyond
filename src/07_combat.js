@@ -238,7 +238,7 @@ function updateBoss(dt, time) {
   if (ph > b.phase) {
     b.phase = ph; SFX.boss();
     if (ph === 2) { setMusicIntensity(3); banner('Phase 2!', `${P.p.theme.boss.name} can SLAM the ground, and has a new move: ${BOSS_STYLES[b.style].tip}`, 2600); }
-    if (ph === 3) { b.enraged = true; banner('RAGE MODE!', `${P.p.theme.boss.name} is furious! Watch out for dashes!`, 2400); u.coreMat.color.set(shade(P.p.theme.boss.color, 1.3)); }
+    if (ph === 3) { b.enraged = true; setMusicIntensity(4); banner('RAGE MODE!', `${P.p.theme.boss.name} is furious! Watch out for dashes!`, 2400); u.coreMat.color.set(shade(P.p.theme.boss.color, 1.3)); }
   }
   b.atkT -= dt;
   if (b.atkT <= 0 && PL.deadT <= 0 && !b.dash && !b.sig) {

@@ -72,12 +72,13 @@ function spaceTrackTick(on) {
 }
 /* Planet theme songs (all from artists who allow game use), except during boss fights:
    "High Tide" by Creo on Ocean and Tropical planets, "Malediction" by Creo on Toxic planets,
-   "Epilogue" by Creo on Candy planets, "No Way Back" by Exyl on Lava planets. */
+   "Epilogue" by Creo on Candy planets, "No Way Back" by Exyl on Lava planets, "Future Fantasy" by Creo on Neon planets (2.2.4). */
 const THEME_TRACKS = [
   { file: 'music/high_tide.mp3', themes: ['ocean', 'tropic'] },
   { file: 'music/malediction.mp3', themes: ['toxic'] },
   { file: 'music/epilogue.mp3', themes: ['candy'] },
   { file: 'music/no_way_back.mp3', themes: ['lava'] },
+  { file: 'music/future_fantasy.mp3', themes: ['neon'] },
 ].map(t => Object.assign(t, { el: null, ok: true, vol: 0 }));
 const TIDE_TRACK = THEME_TRACKS[0], WATER_THEMES = TIDE_TRACK.themes;
 function planetThemeKey() { return typeof mode !== 'undefined' && mode === 'planet' && P && P.p && P.p.theme ? P.p.theme.key : null; }
@@ -146,6 +147,24 @@ function raceTrackTick(on) {
   if (RACE_TRACK.vol === 0 && !e.paused) e.pause();
   return on && RACE_TRACK.ok;
 }
+/* 2.2.4: "Bossfight" by lchavasse. Its final beat drop (trimmed to music/bossfight.mp3, ~142 BPM, 36 bars)
+   loops during boss stage 3 (RAGE MODE, music level 4). */
+const BOSS3_TRACK = { el: null, ok: true, vol: 0, on: false, DROP: 0.5, DROP_END: 0.5 + 144 * 60 / 142.35 };
+function boss3TrackTick(on) {
+  if (!BOSS3_TRACK.el && BOSS3_TRACK.ok && on) {
+    try { const e = BOSS3_TRACK.el = new Audio('music/bossfight.mp3'); e.volume = 0; e.preload = 'auto'; e.addEventListener('error', () => { BOSS3_TRACK.ok = false; }); } catch (x) { BOSS3_TRACK.ok = false; }
+  }
+  const e = BOSS3_TRACK.el; if (!BOSS3_TRACK.ok || !e) return false;
+  if (on && !BOSS3_TRACK.on) { BOSS3_TRACK.on = true; try { e.currentTime = BOSS3_TRACK.DROP; } catch (x) {} BOSS3_TRACK.vol = AU.musicOn ? 0.62 : 0; }
+  if (!on) BOSS3_TRACK.on = false;
+  if (!e.paused && (e.currentTime >= BOSS3_TRACK.DROP_END || e.ended)) { try { e.currentTime = BOSS3_TRACK.DROP + Math.max(0, Math.min(0.1, e.currentTime - BOSS3_TRACK.DROP_END)); } catch (x) {} }
+  const target = AU.musicOn && on ? 0.62 : 0;
+  BOSS3_TRACK.vol += (target - BOSS3_TRACK.vol) * 0.06; if (Math.abs(target - BOSS3_TRACK.vol) < 0.003) BOSS3_TRACK.vol = target;
+  e.volume = Math.max(0, Math.min(1, BOSS3_TRACK.vol));
+  if (target > 0 && e.paused) e.play().catch(() => {});
+  if (BOSS3_TRACK.vol === 0 && !e.paused) e.pause();
+  return on && BOSS3_TRACK.ok;
+}
 function onAuroraPlanet() { return typeof mode !== 'undefined' && mode === 'planet' && P && P.p && P.p.theme && P.p.theme.key === 'aurora'; }
 function trackTick(lvl) {
   if (!TRACK.el && TRACK.ok) {
@@ -165,9 +184,10 @@ function trackTick(lvl) {
   spaceTrackTick(inShip);
   const racing = raceTrackTick(!fight && raceMusicOn());
   const tide = themeTracksTick(fight || racing) || racing;
-  const warDrop = lvl >= 3 && WAR_TRACK.ok, warCalm = !fight && !racing && onAuroraPlanet() && WAR_TRACK.ok;
+  const boss3 = boss3TrackTick(lvl >= 4);
+  const warDrop = lvl >= 3 && !boss3 && WAR_TRACK.ok, warCalm = !fight && !racing && onAuroraPlanet() && WAR_TRACK.ok;
   warTrackTick(warCalm, warDrop);
-  const target = AU.musicOn && !inShip && !tide && !warDrop && !warCalm ? (fight ? 0.62 : 0.5) : 0;
+  const target = AU.musicOn && !inShip && !tide && !warDrop && !warCalm && !boss3 ? (fight ? 0.62 : 0.5) : 0;
   TRACK.vol += (target - TRACK.vol) * 0.06; if (Math.abs(target - TRACK.vol) < 0.003) TRACK.vol = target;
   el.volume = Math.max(0, Math.min(1, TRACK.vol));
   if (target > 0 && el.paused) el.play().catch(() => {});
@@ -178,7 +198,7 @@ function musicTick() {
   if (!AU.ctx) return;
   AU.intensity = AU.targetIntensity;
   const useTrack = trackTick(AU.intensity);
-  const lvl = AU.intensity, bpm = [96, 118, 136, 152][lvl], sixteenth = 60 / bpm / 4;
+  const lvl = AU.intensity, bpm = [96, 118, 136, 152, 160][Math.min(4, lvl)], sixteenth = 60 / bpm / 4;
   while (MUS.next < AU.ctx.currentTime + 0.12) {
     const t = MUS.next, s = MUS.step, bar = Math.floor(s / 16) % 4, beat = s % 16, ch = CHORDS[bar];
     if (AU.musicOn && !useTrack) {
