@@ -22,7 +22,7 @@ function kartInit() {
   save.kart = !!save.kart; if (!Array.isArray(save.kartCols)) save.kartCols = ['red'];
   if (!KART_COLORS.some(c => c.id === save.kartCol) || !save.kartCols.includes(save.kartCol)) save.kartCol = 'red';
   if (!save.raceBests || typeof save.raceBests !== 'object') save.raceBests = {};
-  if (+save.raceBest && !save.raceBests.classic) save.raceBests.classic = +save.raceBest; // 2.1.4 loop = Sunny Speedway
+  if (save.raceVer !== 2) { save.raceBests = {}; save.raceVer = 2; } // 2.1.6 made every track longer, so old times don't count
   const hud = document.createElement('div'); hud.id = 'raceHud'; hud.hidden = true; $('planetHud').appendChild(hud);
   $('bRace').addEventListener('click', goRacePlanet);
   if (!SHEETS.includes('raceBox')) SHEETS.push('raceBox');
@@ -110,23 +110,22 @@ function kartOff(msg) { KART.on = false; KART.v = 0; if (KART.was3rd === false) 
    Heights lift the road onto hills and bridges; "tunnel" segments dig through a mountain.
    cuts = dirt shortcuts, ramps/pads = control point numbers where a jump ramp or jump pad sits. */
 const RACE_TRACKS = [
-  { id: 'canyon', name: 'Canyon Twister', icon: '🏜️', desc: 'Wiggly straights, a tunnel through the mesa and a big bridge where the track crosses itself.',
+  { id: 'canyon', name: 'Canyon Twister', icon: '🏜️', desc: 'A long twisty canyon: zig-zag rows, a tunnel through the mesa and three gaps to jump.',
     theme: { top: '#e3a25a', soil: '#b5643a', rock: '#c0704a', road: '#5e5550', skyTop: '#3f8fe8', skyBot: '#ffd9a8' },
-    pts: [[30,112,0],[46,106,0],[62,113,0],[78,106,0],[94,112,0],[110,100,0],[110,82,0],[96,72,3],[78,64,7],[60,56,7],[44,48,4],[26,42,0],[14,28,0],[22,14,0],[42,12,0,1],[62,16,0,1],[82,14,0],[104,16,0],[116,30,0],[106,44,0],[86,48,0],[68,62,0],[50,78,0],[30,84,0],[16,96,0]],
-    cuts: [[[110,100,0],[96,96,0],[94,84,0],[96,72,3]]], ramps: [2, 18], pads: [4, 11, 16, 22] },
-  { id: 'neon', name: 'Neon Night', icon: '🌃', desc: 'Glowing curbs, S-bends everywhere, a hairpin in the middle and two sneaky shortcuts.',
+    pts: [[24,114,0],[44,108,0],[64,114,0],[84,108,0],[104,113,0],[117,100,0],[112,82,0],[118,64,0],[112,46,0],[117,26,0],[104,10,0],[82,14,0,1],[60,10,0,1],[38,14,0],[18,12,0],[10,26,0],[22,34,0],[42,30,0],[62,36,0],[82,30,0],[98,36,0],[100,48,0],[86,52,0],[66,48,0],[46,54,0],[30,50,0],[22,60,0],[32,68,0],[52,66,0],[72,72,0],[94,68,0],[98,80,0],[90,88,0],[70,86,0],[50,92,0],[28,86,0],[14,94,0],[14,106,0]],
+    cuts: [[[22,60,0],[16,70,0],[14,80,0],[14,94,0]]], ramps: [8, 33], gaps: [1, 18, 29] },
+  { id: 'neon', name: 'Neon Night', icon: '🌃', desc: 'Glowing curbs, S-bends everywhere, a tunnel, two sneaky shortcuts and three gaps to jump.',
     theme: { top: '#5a4aa8', soil: '#3a3070', rock: '#4a4580', road: '#26263a', skyTop: '#1a1450', skyBot: '#6a4ab0', stars: true }, glow: true,
-    pts: [[24,112,0],[44,104,0],[62,112,0],[80,104,0],[100,110,0],[114,98,0],[106,82,0],[116,64,0,1],[106,46,0],[114,28,0],[100,14,0],[80,22,0],[60,14,0],[40,22,0],[18,16,0],[14,34,0],[34,44,0],[58,46,0],[70,58,0],[58,70,0],[34,70,0],[16,80,0],[14,98,0]],
-    cuts: [[[80,104,0],[90,92,0],[106,82,0]], [[40,22,0],[30,30,0],[14,34,0]]], ramps: [11, 20], pads: [1, 6, 13, 16] },
+    pts: [[24,112,0],[44,104,0],[62,112,0],[80,104,0],[100,110,0],[114,98,0],[106,82,0],[116,64,0,1],[106,46,0],[114,28,0],[100,14,0],[80,22,0],[60,14,0],[40,22,0],[18,16,0],[12,32,0],[28,40,0],[50,36,0],[74,38,0],[88,48,0],[76,56,0],[54,50,0],[32,54,0],[26,70,0],[46,70,0],[70,68,0],[86,76,0],[74,90,0],[52,88,0],[30,92,0],[16,82,0],[12,98,0]],
+    cuts: [[[80,104,0],[90,92,0],[106,82,0]],[[40,22,0],[28,26,0],[12,32,0]]], ramps: [10, 28], gaps: [2, 12, 24] },
   { id: 'frost', name: 'Frosty Peaks', icon: '🏔️', desc: 'Climb the mountain on switchbacks, blast through the peak tunnel, then race all the way down.',
     theme: { top: '#eef6ff', soil: '#b8c8dc', rock: '#8a98ac', road: '#4a5266', skyTop: '#5aa0f0', skyBot: '#e8f4ff' },
-    pts: [[28,114,0],[52,108,0],[76,114,0],[100,110,0],[116,96,2],[112,76,5],[92,72,7],[76,60,8],[88,48,9],[108,44,10],[114,26,12],[98,14,12],[76,16,12,1],[56,14,12,1],[38,18,12],[22,28,10],[16,48,7],[30,62,5],[22,78,3],[14,94,1],[16,108,0]],
-    cuts: [[[112,76,5],[110,60,8],[108,44,10]]], ramps: [1, 18], pads: [3, 10, 15, 19] },
-  { id: 'classic', name: 'Sunny Speedway', icon: '☀️', desc: 'The original big loop. Fast, wide and great for learning.',
-    theme: { road: '#5a5e68' }, pts: [], cuts: [], ramps: [5, 15], pads: [2, 10, 18] },
+    pts: [[28,116,0],[52,110,0],[76,116,0],[100,112,0],[116,98,1],[110,82,3],[92,84,4],[72,88,5],[50,86,6],[32,80,7],[34,68,8],[54,68,9],[76,70,10],[96,66,11],[104,54,12],[90,46,13],[68,50,13],[46,48,14],[30,40,14],[38,28,14],[60,30,14,1],[82,28,14,1],[104,30,13],[116,18,12],[100,8,10],[76,10,8],[52,8,6],[28,10,4],[12,24,2],[14,46,1],[12,70,0],[16,92,0],[14,108,0]],
+    cuts: [[[110,82,3],[106,72,7],[104,54,12]]], ramps: [9, 31], gaps: [2, 26, 29] },
+  { id: 'classic', name: 'Sunny Speedway', icon: '☀️', desc: 'Fast and sunny: a figure-8 with a big bridge where the track crosses itself.',
+    theme: { road: '#5a5e68' }, pts: [[30,114,0],[60,112,0],[90,114,0],[110,104,0],[114,86,0],[100,76,3],[82,68,7],[64,60,7],[46,52,4],[28,46,0],[14,34,0],[18,18,0],[38,12,0],[60,16,0],[80,12,0],[102,14,0],[116,28,0],[108,42,0],[88,46,0],[72,56,0],[56,72,0],[38,82,0],[24,76,0],[16,90,0],[14,104,0]],
+    cuts: [], ramps: [11, 22], gaps: [1, 13] },
 ];
-{ const r = a => 44 + 6 * Math.sin(2 * a) + 4 * Math.sin(3 * a + 1); // the 2.1.4 loop
-  for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10; RACE_TRACKS[3].pts.push([64 + Math.cos(a) * r(a), 64 + Math.sin(a) * r(a), 0]); } }
 const RACE_PLANETS = RACE_TRACKS.map((t, i) => ({ id: -20 - i, race: true, track: i, name: t.name, tier: 1, boss: false, seed: 4242 + i, radius: 300, pos: new V3(), minerals: [0, 1, 2, 3],
   theme: Object.assign({}, EARTH.theme, { key: 'race', label: 'Race Planet', top: '#4fc85a', skyTop: '#2f7ae8', skyBot: '#ffe2b8' }, t.theme) }));
 const RACE_G = 10, TRACK_W = 3.6;
@@ -150,6 +149,8 @@ function buildTrack(i) {
   T.len = last.c + Math.hypot(first.x - last.x, first.z - last.z);
   T.S.forEach((s, k) => { const nx = T.S[(k + 1) % T.S.length]; const dx = nx.x - s.x, dz = nx.z - s.z, l = Math.hypot(dx, dz) || 1; s.dx = dx / l; s.dz = dz / l; });
   T.C = T.cuts.map(c => trackSamples(c, false));
+  // gaps: a row of jump pads, then a 10 block pit you have to fly over
+  T.G = T.gaps.map(g => { const k = T.S.findIndex(q => q.pt === g && q.t >= 0.4); const s = T.S[Math.max(0, k)]; return { k, c: s.c, c1: s.c + 3, c2: s.c + 13 }; });
   return T;
 }
 function curTrack() { return P && P.p.race ? buildTrack(P.p.track) : null; }
@@ -208,6 +209,9 @@ function genRaceWorld() {
       hm[k] = g; continue;
     }
     const L = RACE_G + lo[k], Hh = RACE_G + hi[k], bridge = Hh - L >= 5, tun = !!tunCol[k] && g > L + 5;
+    if (!bridge && !cut[k] && T.G.some(G => mC[k] >= G.c1 && mC[k] <= G.c2)) { // the pit
+      world[idx(x, 0, z)] = B.CORE; world[idx(x, 1, z)] = (x * 3 + z) % 4 ? B.ROCK : B.GLOW; hm[k] = 1; continue;
+    }
     const top = bridge ? Hh : tun ? g : L;
     for (let y = 0; y <= top; y++) world[idx(x, y, z)] = y === 0 ? B.CORE : B.ROCK;
     const start = !cut[k] && mC[k] < 1.2, curb = !cut[k] && mDist[k] > w - 0.85;
@@ -220,7 +224,7 @@ function genRaceWorld() {
   }
   const s0 = T.S[(T.S.length - 14) % T.S.length];
   P.world = world; P.spawn = { x: s0.x, y: RACE_G + Math.round(s0.y) + 1, z: s0.z }; P.vc = { x: -999, y: 0, z: -999 }; P.liq = null;
-  P.padsFixed = T.pads.map(pi => { const s = T.S.find(q => q.pt === pi && q.t >= 0.5) || T.S[0]; return [Math.floor(s.x), Math.floor(s.z)]; });
+  P.padsFixed = []; T.G.forEach(G => { const s = T.S[G.k]; for (const o of [-2.3, 0, 2.3]) P.padsFixed.push([s.x - s.dz * o, s.z + s.dx * o, Math.atan2(s.dx, s.dz)]); });
 }
 function raceStart() { // put you in a kart just behind the start line, facing the right way
   const T = curTrack(), s = T.S[T.S.length - 12];
@@ -228,7 +232,7 @@ function raceStart() { // put you in a kart just behind the start line, facing t
   P.race = { lap: 0, t: 0, run: false, sec: 7, cps: new Set(), wrongT: 0, i: T.S.length - 12 };
   KART.on = true; KART.v = 0; PL.third = true; padsBuild();
   const best = save.raceBests[RACE_TRACKS[P.p.track].id];
-  banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${RACE_LAPS} laps! ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
+  banner(`🏁 ${RACE_TRACKS[P.p.track].name}`, `Drive through the checkered line to start the clock. ${RACE_LAPS} laps! Hit the jump pads to fly over the gaps. ${best ? 'Your best: ' + fmtRace(best) : ''}`, 4200);
 }
 const fmtRace = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 // which road sample are you nearest? (looks near the last one first, so bridges and crossings don't confuse it)
@@ -244,13 +248,18 @@ function raceTick(dt) {
   const R = P.race; if (!R) return; const T = curTrack();
   if (R.run) R.t += dt;
   const i = trackNearest(T, R);
+  if (PL.pos.y < RACE_G + T.S[R.i].y - 2.5) { // fell into a gap
+    const n = T.S.length, j = (R.i - 30 + n) % n, s = T.S[j];
+    PL.pos.set(s.x, RACE_G + Math.round(s.y) + 1.05, s.z); PL.vel.set(0, 0, 0); PL.yaw = Math.atan2(-s.dx, -s.dz); KART.v = 0; R.i = j; R.sec = Math.floor(s.c / T.len * RACE_SECS);
+    SFX.hit(); toast('Whoops! Hit the jump pads to fly over the gap!', 'bad'); return;
+  }
   if (i >= 0) {
     R.i = i; const sec = Math.floor(T.S[i].c / T.len * RACE_SECS);
     if (sec !== R.sec) {
       const ahead = (sec - R.sec + RACE_SECS) % RACE_SECS;
       if (ahead >= 1 && ahead <= 3) { // forward (shortcuts can skip a sector or two)
         if (sec === 0 || (R.sec > sec)) { // crossed the start line
-          if (!R.run) { R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); banner('GO!', `Lap 1 of ${RACE_LAPS}`, 1200); }
+          if (!R.run) { R.run = true; R.t = 0; R.lap = 1; R.cps.clear(); SFX.rune(); banner('GO!', `Lap 1 of ${RACE_LAPS}`, 1200); raceMusicStart(); }
           else if (R.cps.size >= RACE_SECS - 4) {
             if (R.lap >= RACE_LAPS) {
               const id = RACE_TRACKS[P.p.track].id, t = R.t, old = save.raceBests[id], best = !old || t < old; if (best) { save.raceBests[id] = t; writeSave(); }
@@ -280,18 +289,18 @@ function padMesh() {
   const ring = glowSprite('#3ee8ff', 3.2, 0.35); ring.position.y = 0.4; g.add(ring);
   return g;
 }
-function padY(x, z) { const k = x + z * W; return P.trackCol && P.trackCol[k] >= 0 ? P.trackCol[k] + 1 : -1; }
+function padY(x, z) { x = Math.floor(x); z = Math.floor(z); const k = x + z * W; if (x < 0 || z < 0 || x >= W || z >= D) return -1; return P.trackCol && P.trackCol[k] >= 0 ? P.trackCol[k] + 1 : -1; }
 function padsAll() { // [x, z, ownerKey]
   const out = []; if (!P || !P.p.race) return out;
-  (P.padsFixed || []).forEach(p => out.push([p[0], p[1], 'fixed']));
+  (P.padsFixed || []).forEach(p => out.push(p));
   return out;
 }
 function padsBuild() {
   if (!P) return; if (!P.padG) { P.padG = new THREE.Group(); P.scene.add(P.padG); P.padKey = ''; }
-  const list = padsAll().filter(p => padY(p[0], p[1]) >= 0), key = list.map(p => p.join(',')).join('|');
+  const list = padsAll().filter(p => padY(p[0], p[1]) >= 0), key = list.map(p => p.map(v => v.toFixed(1)).join(',')).join('|');
   if (key === P.padKey) return; P.padKey = key; P.pads = list;
   while (P.padG.children.length) P.padG.remove(P.padG.children[0]);
-  for (const p of list) { const m = padMesh(); m.position.set(p[0] + 0.5, padY(p[0], p[1]), p[1] + 0.5); const T = curTrack(); if (T) { let bd = 1e9, s0 = T.S[0]; for (const s of T.S) { const d = Math.hypot(s.x - p[0] - 0.5, s.z - p[1] - 0.5); if (d < bd) { bd = d; s0 = s; } } m.rotation.y = Math.atan2(s0.dx, s0.dz); } P.padG.add(m); }
+  for (const p of list) { const m = padMesh(); m.position.set(p[0], padY(p[0], p[1]), p[1]); m.rotation.y = p[2]; P.padG.add(m); }
 }
 function padsTick() {
   if (!P || !P.p.race) return; padsBuild(); if (!P.pads) return;
@@ -299,8 +308,8 @@ function padsTick() {
   if (!KART.on || nowT - (KART.padT || 0) < 0.6) return;
   for (const p of P.pads) {
     const y = padY(p[0], p[1]);
-    if (Math.abs(PL.pos.x - p[0] - 0.5) < 1.3 && Math.abs(PL.pos.z - p[1] - 0.5) < 1.3 && PL.pos.y - y < 1.3 && PL.pos.y - y > -0.6) {
-      KART.padT = nowT; PL.vel.y = 13; PL.onGround = false; KART.v = Math.min(26, Math.max(KART.v, 16) + 5); SFX.jump ? SFX.jump() : SFX.rune(); banner('', '🚀 BOING!', 600); break;
+    if (Math.hypot(PL.pos.x - p[0], PL.pos.z - p[1]) < 1.6 && PL.pos.y - y < 1.3 && PL.pos.y - y > -0.6) {
+      KART.padT = nowT; PL.vel.y = 10.5; PL.onGround = false; KART.v = Math.min(26, Math.max(KART.v, 18) + 5); SFX.jump ? SFX.jump() : SFX.rune(); banner('', '🚀 BOING!', 600); break;
     }
   }
 }
@@ -320,6 +329,7 @@ addEventListener('keydown', e => {
   if (e.repeat || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'))) return;
   if (mode !== 'planet' || !P || uiOpen() || CHAT.open) return;
   if (e.code === 'KeyY') { e.stopImmediatePropagation(); if (KART.on) kartOff('You hopped out of your kart.'); else kartOn(); }
+  if (P.p.race && e.code === 'Space') { e.stopImmediatePropagation(); return; } // on race tracks only jump pads make you fly
   if (P.p.race && ['KeyB', 'KeyG', 'KeyH'].includes(e.code)) { e.stopImmediatePropagation(); toast(NO_RACE_EDIT); }
   if (KART.on && ['KeyB', 'KeyG', 'KeyH', 'KeyR'].includes(e.code) && !P.p.race) { e.stopImmediatePropagation(); toast('Hop out of your kart first (Y).'); }
 }, true);

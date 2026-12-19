@@ -127,16 +127,20 @@ function warTrackTick(calm, drop) {
 /* "Hyperspin" by Waterflame (non-commercial game use allowed, ~133.7 BPM). music/hyperspin.mp3 is just its big beat drop,
    looped 72 bars, for go-kart racing (2.1.5). */
 const RACE_TRACK = { el: null, ok: true, vol: 0, DROP: 0.85, DROP_END: 0.85 + 72 * 60 / 133.67 * 4 };
-function raceMusicOn() { return typeof mode !== 'undefined' && mode === 'planet' && !!P && !!P.p && !!P.p.race; }
+function raceMusicOn() { return typeof mode !== 'undefined' && mode === 'planet' && !!P && !!P.p && !!P.p.race && !!P.race && P.race.run; }
+function raceMusicStart() { // 2.1.6: the drop starts right when the race does
+  const e = RACE_TRACK.el; if (!e || !RACE_TRACK.ok) return;
+  try { e.currentTime = RACE_TRACK.DROP; } catch (x) {} RACE_TRACK.vol = AU.musicOn ? 0.55 : 0; e.volume = RACE_TRACK.vol; if (AU.musicOn) e.play().catch(() => {});
+}
 function raceTrackTick(on) {
-  if (!RACE_TRACK.el && RACE_TRACK.ok && on) {
+  const onTrack = typeof mode !== 'undefined' && mode === 'planet' && !!P && !!P.p && !!P.p.race; // load it early so it starts on time
+  if (!RACE_TRACK.el && RACE_TRACK.ok && (on || onTrack)) {
     try { const e = RACE_TRACK.el = new Audio('music/hyperspin.mp3'); e.volume = 0; e.preload = 'auto'; e.addEventListener('error', () => { RACE_TRACK.ok = false; }); } catch (e) { RACE_TRACK.ok = false; }
   }
   const e = RACE_TRACK.el; if (!RACE_TRACK.ok || !e) return false;
   if (!e.paused && (e.currentTime >= RACE_TRACK.DROP_END || e.ended)) { try { e.currentTime = RACE_TRACK.DROP + Math.max(0, Math.min(0.1, e.currentTime - RACE_TRACK.DROP_END)); } catch (x) {} }
   const target = AU.musicOn && on ? 0.55 : 0;
-  if (target > 0 && RACE_TRACK.vol === 0) { try { e.currentTime = RACE_TRACK.DROP; } catch (x) {} }
-  RACE_TRACK.vol += (target - RACE_TRACK.vol) * 0.08; if (Math.abs(target - RACE_TRACK.vol) < 0.003) RACE_TRACK.vol = target;
+  RACE_TRACK.vol += (target - RACE_TRACK.vol) * (target > 0 ? 0.3 : 0.05); if (Math.abs(target - RACE_TRACK.vol) < 0.003) RACE_TRACK.vol = target;
   e.volume = Math.max(0, Math.min(1, RACE_TRACK.vol));
   if (target > 0 && e.paused) e.play().catch(() => {});
   if (RACE_TRACK.vol === 0 && !e.paused) e.pause();
