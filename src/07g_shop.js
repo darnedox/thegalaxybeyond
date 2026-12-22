@@ -21,11 +21,27 @@ const BOMB_PACKS = [{ n: 3, price: 15 }, { n: 10, price: 45 }];
 const mineralBits = id => MINERALS[id].tier; // 2.1.1: tier 1 = 1 Star Bit ... tier 10 = 10
 let shopTab = 'trade';
 
+/* 2.2.5: secret codes, typed in at the bottom of the shop. Only a hash of each code is kept here so nobody can
+   read the code out of the page source. once: true = one use per save; set it to false for unlimited uses. */
+const SECRET_CODES = [{ id: 'bits10k', hash: 1702594914, bits: 10000, once: true }];
+const codeHash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
+function redeemCode() {
+  const inp = $('codeIn'), txt = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!txt) return;
+  const c = SECRET_CODES.find(x => x.hash === codeHash(txt));
+  inp.value = '';
+  if (!c) { SFX.zap(); toast('That code does not work. Check the spelling and try again!', 'bad'); return; }
+  if (c.once && save.codes.includes(c.id)) { toast('You already used that code!', 'bad'); return; }
+  if (!save.codes.includes(c.id)) save.codes.push(c.id);
+  save.bits += c.bits; SFX.win(); toast(`Secret code! +${c.bits} Star Bits`, 'gold');
+  inp.blur(); renderShop(); writeSave(); updateStats();
+}
+
 function shopInit() {
   outfitsInit();
   if (!SHEETS.includes('shopBox')) SHEETS.push('shopBox');
   save.bits = Math.max(0, save.bits | 0); save.bombs = Math.max(0, save.bombs | 0);
   if (!Array.isArray(save.hats)) save.hats = [];
+  if (!Array.isArray(save.codes)) save.codes = [];
   if (typeof save.hat !== 'string' || !save.hats.includes(save.hat)) save.hat = '';
   save.bigOwned = !!save.bigOwned; save.bigOn = save.bigOwned && !!save.bigOn;
   if (!save.pets || typeof save.pets !== 'object') save.pets = {};
@@ -33,6 +49,8 @@ function shopInit() {
   $('shopClose').addEventListener('click', () => { hideSheet('shopBox'); requestLock(); });
   document.querySelectorAll('#shopBox .tab').forEach(t => t.addEventListener('click', () => { shopTab = t.dataset.tab; renderShop(); }));
   $('shopBody').addEventListener('click', e => { if (outfitColorClick(e)) return; const b = e.target.closest('[data-act]'); if (b && !b.disabled) shopAction(b.dataset.act); });
+  $('codeGo').addEventListener('click', redeemCode);
+  $('codeIn').addEventListener('keydown', e => { if (e.code === 'Enter' || e.key === 'Enter') { e.preventDefault(); redeemCode(); } });
   $('bShop').addEventListener('click', () => { if ((mode === 'space' || mode === 'planet') && !uiOpen()) openShop(); });
 }
 function openShop(tab) { if (tab) shopTab = tab; renderShop(); showSheet('shopBox'); }

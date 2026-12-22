@@ -282,7 +282,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.2.4</div>
+<div id="verTag">Update 2.2.5</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -364,7 +364,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.4 · New music!</div>
+  <div id="verBig">Update 2.2.5 · Secret codes!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -458,7 +458,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.4</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.5</span></header>
     <div class="cardbody" style="overflow:auto">
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
@@ -513,6 +513,11 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
       <button class="btn ghost small" id="shopClose" type="button">Close (K)</button>
     </header>
     <div class="cardbody" id="shopBody" style="overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+    <div style="display:flex;gap:8px;align-items:center;padding:10px 14px">
+      <label for="codeIn" class="sub">Secret code</label>
+      <input id="codeIn" type="text" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" style="-webkit-user-select:text;user-select:text;flex:1;min-width:0;box-sizing:border-box;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:6px;padding:7px 9px">
+      <button class="btn small" id="codeGo" type="button">Use code</button>
+    </div>
   </div>
 </div>
 
