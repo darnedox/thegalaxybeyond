@@ -161,7 +161,7 @@ function openLandCard(p) {
   $('landBody').innerHTML = `<div><span class="chip tier">${p.theme.label} world · Tier ${p.tier}</span>${p.boss ? (save.saved.includes(p.id) ? '<span class="chip saved">Village saved</span>' : '<span class="chip boss">Boss lives here</span>') : ''}</div>
     ${ultraHere(p) && !(save.ultra || []).includes(ultraKey(p)) ? '<div><span class="chip boss">⚡ ULTRA BOSS roams here</span></div>' : ''}<div>Watch out for <b>${escapeHtml(p.theme.mob.name)}s</b>.${p.boss && !save.saved.includes(p.id) ? ` The boss <b>${escapeHtml(p.theme.boss.name)}</b> has trapped a village under a force field.` : ''}</div>
     <div><b>Recommended gear: tier ${rec}</b>${line('<br>Your mining laser', g.toolTier, Math.max(1, rec - 1))}${line('Your sword', g.weaponTier, rec)}${line('Your armor', g.armorTier, rec)}</div>
-    <div class="sub">Minerals here: ${p.minerals.map(id => `<span style="color:${MINERALS[id].hex}">■</span> ${MINERALS[id].name} (T${MINERALS[id].tier})`).join(', ')}</div>`;
+    <div class="sub">Minerals here: ${p.minerals.map(id => `<span style="color:${MINERALS[id].hex}">■</span> ${MINERALS[id].name} (T${MINERALS[id].tier}${id === DIAMOND ? ", rare" : ""})`).join(', ')}</div>`;
   const ok = canLandOn(p); $('landGo').hidden = !ok;
   const sy = SYSTEMS[p.sys];
   $('landBody').insertAdjacentHTML('afterbegin', ok ? `<div class="sub">${escapeHtml(sy.name)} System (${p.sys + 1} of ${SYSTEMS.length}) · ${sysCount(p.sys)}/${SYS_SIZE} planets done</div>`

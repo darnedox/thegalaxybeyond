@@ -193,6 +193,9 @@ const REAL_MINERALS = [
 REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
 const realOfTier = (tier, rr) => MINERAL_COUNT + (Math.min(10, Math.max(1, tier)) - 1) * 6 + Math.floor(rr() * 6);
 const MAX_TIER = 10;
+/* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins deep in the caves, see hideDiamonds() in 06_planet.js.
+   DIAMOND is always the LAST entry of a planet's minerals. No planet has it as a common cave mineral any more. */
+const DIAMOND = MINERALS.findIndex(m => m.name === 'Diamond');
 
 /* ================= GALAXY: 5 planets per element (80), spiral path out from Earth ================= */
 const GALAXY = { spread: 1.7, perTheme: 5, bossThemesFirst: ['ice', 'lava', 'cloud', 'storm'], start: new V3(0, 40, 0) };
@@ -286,7 +289,8 @@ const PLANETS = (() => {
       while (minerals.length < 3) { const m = base + Math.floor(rr() * 20); if (!minerals.includes(m)) minerals.push(m); }
       minerals.push(Math.min(MINERAL_COUNT - 1, tier * 20 + Math.floor(rr() * 20)));
       if (i === 0) { minerals[0] = 0; minerals[1] = 1; minerals[2] = 2; minerals[3] = 20; }
-      minerals.push(realOfTier(tier, mulberry32((classic ? 5150 : GALAXY_SEED * 13) + i * 389))); // 2.1.7: one real-life mineral
+      const real = realOfTier(tier, mulberry32((classic ? 5150 : GALAXY_SEED * 13) + i * 389)); // 2.1.7: one real-life mineral
+      minerals.push(real === DIAMOND ? DIAMOND + 1 : real, DIAMOND);
       const boss = classic ? (k === 0 && GALAXY.bossThemesFirst.includes(key)) || (k >= 1 && (oi + k) % 4 === 0) : bossSet.has(i);
       if (!variantPerm[key]) variantPerm[key] = classic ? [0, 1, 2, 3, 4] : sh([0, 1, 2, 3, 4]);
       const seed = classic ? 1000 + i * 7919 : (GALAXY_SEED * 7919 + i * 104729) % 9999991;
@@ -301,7 +305,7 @@ const EDGE_GATE = new V3(Math.cos(GALAXY.endAng) * (GALAXY.endRad + 2200), 300, 
 
 /* Home sweet home: Earth in the year 2964. Not one of the galaxy planets (id -1),
    so it never counts toward exploring. Safe: no monsters, no boss. */
-const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206],
+const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206, DIAMOND],
   theme: Object.assign({}, THEMES[0], { key: 'earth', label: 'Home world', top: '#5cc24f', soil: '#7a5530', rock: '#7d828c', wood: '#7a4e2d', cap: '#3f9a3a',
     skyTop: '#3d86e8', skyBot: '#cdeeff', grav: 22 }) };
 const EARTH_RELICS = ['Old smartphone from 2024', 'Moon rock', 'Golden space record', 'Dinosaur fossil', 'Robot dog toy', 'First Mars rover wheel',

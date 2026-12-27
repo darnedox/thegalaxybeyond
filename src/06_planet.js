@@ -126,12 +126,13 @@ function genWorld() {
     const i = idx(x, y, z), t = world[i]; if (t !== B.ROCK && t !== B.SOIL) continue;
     const depth = hm[x + z * W] - y; if (depth < 2) continue;
     const wall = isAir(x + 1, y, z) || isAir(x - 1, y, z) || isAir(x, y + 1, z) || isAir(x, y - 1, z) || isAir(x, y, z + 1) || isAir(x, y, z - 1);
-    for (let k = Math.min(5, p.minerals.length - 1); k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals
+    for (let k = p.minerals.length - 2; k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals (the last one, Diamond, is hidden by hideDiamonds)
       if (depth < [2, 4, 7, 10, 3, 3][k]) continue;
       const v = vnoise3(x * 0.3, y * 0.3, z * 0.3, s + 100 + k * 37);
       if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, 0.82][k] : [0.86, 0.89, 0.91, 0.93, 0.915, 0.915][k])) { world[i] = B.ORE + k; break; }
     }
   }
+  hideDiamonds(world, hm, isAir, keepOut);
   // glowing mushrooms light up the cave floors
   for (let n = 0; n < 880; n++) {
     const x = 1 + Math.floor(rr() * (W - 2)), z = 1 + Math.floor(rr() * (D - 2)), y = 2 + Math.floor(rr() * (H - 14));
@@ -169,6 +170,26 @@ function genWorld() {
   if (p.earth) buildEarthCity(world, hm, spawn, hs, rr);
   P.world = world; P.spawn = { x: spawn.x + 0.5, y: hs + 1, z: spawn.z + 0.5 }; P.vc = { x: vc.x + 0.5, y: hv + 1, z: vc.z + 0.5 }; P.liq = liq;
 }
+
+/* 2.2.7: a few tiny diamond veins on deep cave walls. Always at least one block shows, so exploring finds them.
+   Higher tier planets hide more. Kept low on purpose: Diamond is tier 9 and one piece of gear costs only 3-6. */
+function hideDiamonds(world, hm, isAir, keepOut) {
+  const p = P.p, r = mulberry32(p.seed + 9999), ore = B.ORE + p.minerals.length - 1, veins = 3 + p.tier, maxSize = p.tier < 5 ? 2 : 3, placed = [];
+  const canHold = (x, y, z) => { const t = world[idx(x, y, z)]; return t === B.ROCK || (t >= B.ORE && t !== ore); };
+  // deep spots first; flat or watery worlds may not have enough of them, so then look a bit higher up
+  for (const minDepth of [10, 7, 4]) for (let n = 0; n < 60000 && placed.length < veins; n++) {
+    const x = 2 + Math.floor(r() * (W - 4)), z = 2 + Math.floor(r() * (D - 4)), top = hm[x + z * W] - minDepth; if (top < 2 || keepOut(x, z)) continue;
+    const y = 1 + Math.floor(r() * (top - 1));
+    if (!canHold(x, y, z) || !DIAMOND_DIRS.some(([a, b, c]) => isAir(x + a, y + b, z + c))) continue;
+    if (placed.some(([a, c]) => Math.hypot(a - x, c - z) < 14)) continue; // spread out
+    placed.push([x, z]); world[idx(x, y, z)] = ore;
+    for (let left = Math.floor(r() * maxSize), k = 0; left > 0 && k < 12; k++) {
+      const [a, b, c] = DIAMOND_DIRS[Math.floor(r() * 6)]; if (y + b < 1 || !canHold(x + a, y + b, z + c)) continue;
+      world[idx(x + a, y + b, z + c)] = ore; left--;
+    }
+  }
+}
+const DIAMOND_DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 /* ---------- Earth, year 2964: Space Inc. HQ, a little future city, hidden relics ---------- */
 function buildEarthCity(world, hm, spawn, hs, rr) {

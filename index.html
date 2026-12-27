@@ -283,7 +283,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.2.6</div>
+<div id="verTag">Update 2.2.7</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -365,7 +365,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.6 · OMD mode!</div>
+  <div id="verBig">Update 2.2.7 · Hidden diamonds!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -460,7 +460,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.6</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.7</span></header>
     <div class="cardbody" style="overflow:auto">
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
@@ -1744,6 +1744,9 @@ const REAL_MINERALS = [
 REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
 const realOfTier = (tier, rr) => MINERAL_COUNT + (Math.min(10, Math.max(1, tier)) - 1) * 6 + Math.floor(rr() * 6);
 const MAX_TIER = 10;
+/* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins deep in the caves, see hideDiamonds() in 06_planet.js.
+   DIAMOND is always the LAST entry of a planet's minerals. No planet has it as a common cave mineral any more. */
+const DIAMOND = MINERALS.findIndex(m => m.name === 'Diamond');
 
 /* ================= GALAXY: 5 planets per element (80), spiral path out from Earth ================= */
 const GALAXY = { spread: 1.7, perTheme: 5, bossThemesFirst: ['ice', 'lava', 'cloud', 'storm'], start: new V3(0, 40, 0) };
@@ -1837,7 +1840,8 @@ const PLANETS = (() => {
       while (minerals.length < 3) { const m = base + Math.floor(rr() * 20); if (!minerals.includes(m)) minerals.push(m); }
       minerals.push(Math.min(MINERAL_COUNT - 1, tier * 20 + Math.floor(rr() * 20)));
       if (i === 0) { minerals[0] = 0; minerals[1] = 1; minerals[2] = 2; minerals[3] = 20; }
-      minerals.push(realOfTier(tier, mulberry32((classic ? 5150 : GALAXY_SEED * 13) + i * 389))); // 2.1.7: one real-life mineral
+      const real = realOfTier(tier, mulberry32((classic ? 5150 : GALAXY_SEED * 13) + i * 389)); // 2.1.7: one real-life mineral
+      minerals.push(real === DIAMOND ? DIAMOND + 1 : real, DIAMOND);
       const boss = classic ? (k === 0 && GALAXY.bossThemesFirst.includes(key)) || (k >= 1 && (oi + k) % 4 === 0) : bossSet.has(i);
       if (!variantPerm[key]) variantPerm[key] = classic ? [0, 1, 2, 3, 4] : sh([0, 1, 2, 3, 4]);
       const seed = classic ? 1000 + i * 7919 : (GALAXY_SEED * 7919 + i * 104729) % 9999991;
@@ -1852,7 +1856,7 @@ const EDGE_GATE = new V3(Math.cos(GALAXY.endAng) * (GALAXY.endRad + 2200), 300, 
 
 /* Home sweet home: Earth in the year 2964. Not one of the galaxy planets (id -1),
    so it never counts toward exploring. Safe: no monsters, no boss. */
-const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206],
+const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206, DIAMOND],
   theme: Object.assign({}, THEMES[0], { key: 'earth', label: 'Home world', top: '#5cc24f', soil: '#7a5530', rock: '#7d828c', wood: '#7a4e2d', cap: '#3f9a3a',
     skyTop: '#3d86e8', skyBot: '#cdeeff', grav: 22 }) };
 const EARTH_RELICS = ['Old smartphone from 2024', 'Moon rock', 'Golden space record', 'Dinosaur fossil', 'Robot dog toy', 'First Mars rover wheel',
@@ -3195,7 +3199,7 @@ function openLandCard(p) {
   $('landBody').innerHTML = `<div><span class="chip tier">${p.theme.label} world · Tier ${p.tier}</span>${p.boss ? (save.saved.includes(p.id) ? '<span class="chip saved">Village saved</span>' : '<span class="chip boss">Boss lives here</span>') : ''}</div>
     ${ultraHere(p) && !(save.ultra || []).includes(ultraKey(p)) ? '<div><span class="chip boss">⚡ ULTRA BOSS roams here</span></div>' : ''}<div>Watch out for <b>${escapeHtml(p.theme.mob.name)}s</b>.${p.boss && !save.saved.includes(p.id) ? ` The boss <b>${escapeHtml(p.theme.boss.name)}</b> has trapped a village under a force field.` : ''}</div>
     <div><b>Recommended gear: tier ${rec}</b>${line('<br>Your mining laser', g.toolTier, Math.max(1, rec - 1))}${line('Your sword', g.weaponTier, rec)}${line('Your armor', g.armorTier, rec)}</div>
-    <div class="sub">Minerals here: ${p.minerals.map(id => `<span style="color:${MINERALS[id].hex}">■</span> ${MINERALS[id].name} (T${MINERALS[id].tier})`).join(', ')}</div>`;
+    <div class="sub">Minerals here: ${p.minerals.map(id => `<span style="color:${MINERALS[id].hex}">■</span> ${MINERALS[id].name} (T${MINERALS[id].tier}${id === DIAMOND ? ", rare" : ""})`).join(', ')}</div>`;
   const ok = canLandOn(p); $('landGo').hidden = !ok;
   const sy = SYSTEMS[p.sys];
   $('landBody').insertAdjacentHTML('afterbegin', ok ? `<div class="sub">${escapeHtml(sy.name)} System (${p.sys + 1} of ${SYSTEMS.length}) · ${sysCount(p.sys)}/${SYS_SIZE} planets done</div>`
@@ -3400,12 +3404,13 @@ function genWorld() {
     const i = idx(x, y, z), t = world[i]; if (t !== B.ROCK && t !== B.SOIL) continue;
     const depth = hm[x + z * W] - y; if (depth < 2) continue;
     const wall = isAir(x + 1, y, z) || isAir(x - 1, y, z) || isAir(x, y + 1, z) || isAir(x, y - 1, z) || isAir(x, y, z + 1) || isAir(x, y, z - 1);
-    for (let k = Math.min(5, p.minerals.length - 1); k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals
+    for (let k = p.minerals.length - 2; k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals (the last one, Diamond, is hidden by hideDiamonds)
       if (depth < [2, 4, 7, 10, 3, 3][k]) continue;
       const v = vnoise3(x * 0.3, y * 0.3, z * 0.3, s + 100 + k * 37);
       if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, 0.82][k] : [0.86, 0.89, 0.91, 0.93, 0.915, 0.915][k])) { world[i] = B.ORE + k; break; }
     }
   }
+  hideDiamonds(world, hm, isAir, keepOut);
   // glowing mushrooms light up the cave floors
   for (let n = 0; n < 880; n++) {
     const x = 1 + Math.floor(rr() * (W - 2)), z = 1 + Math.floor(rr() * (D - 2)), y = 2 + Math.floor(rr() * (H - 14));
@@ -3443,6 +3448,26 @@ function genWorld() {
   if (p.earth) buildEarthCity(world, hm, spawn, hs, rr);
   P.world = world; P.spawn = { x: spawn.x + 0.5, y: hs + 1, z: spawn.z + 0.5 }; P.vc = { x: vc.x + 0.5, y: hv + 1, z: vc.z + 0.5 }; P.liq = liq;
 }
+
+/* 2.2.7: a few tiny diamond veins on deep cave walls. Always at least one block shows, so exploring finds them.
+   Higher tier planets hide more. Kept low on purpose: Diamond is tier 9 and one piece of gear costs only 3-6. */
+function hideDiamonds(world, hm, isAir, keepOut) {
+  const p = P.p, r = mulberry32(p.seed + 9999), ore = B.ORE + p.minerals.length - 1, veins = 3 + p.tier, maxSize = p.tier < 5 ? 2 : 3, placed = [];
+  const canHold = (x, y, z) => { const t = world[idx(x, y, z)]; return t === B.ROCK || (t >= B.ORE && t !== ore); };
+  // deep spots first; flat or watery worlds may not have enough of them, so then look a bit higher up
+  for (const minDepth of [10, 7, 4]) for (let n = 0; n < 60000 && placed.length < veins; n++) {
+    const x = 2 + Math.floor(r() * (W - 4)), z = 2 + Math.floor(r() * (D - 4)), top = hm[x + z * W] - minDepth; if (top < 2 || keepOut(x, z)) continue;
+    const y = 1 + Math.floor(r() * (top - 1));
+    if (!canHold(x, y, z) || !DIAMOND_DIRS.some(([a, b, c]) => isAir(x + a, y + b, z + c))) continue;
+    if (placed.some(([a, c]) => Math.hypot(a - x, c - z) < 14)) continue; // spread out
+    placed.push([x, z]); world[idx(x, y, z)] = ore;
+    for (let left = Math.floor(r() * maxSize), k = 0; left > 0 && k < 12; k++) {
+      const [a, b, c] = DIAMOND_DIRS[Math.floor(r() * 6)]; if (y + b < 1 || !canHold(x + a, y + b, z + c)) continue;
+      world[idx(x + a, y + b, z + c)] = ore; left--;
+    }
+  }
+}
+const DIAMOND_DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 /* ---------- Earth, year 2964: Space Inc. HQ, a little future city, hidden relics ---------- */
 function buildEarthCity(world, hm, spawn, hs, rr) {
