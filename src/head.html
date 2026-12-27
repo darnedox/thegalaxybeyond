@@ -98,6 +98,10 @@ body.omd *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important
 #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 3px #000}
 #cross:before{left:10px;top:2px;width:2px;height:18px} #cross:after{top:10px;left:2px;height:2px;width:18px}
 #mineRing{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(var(--sun) var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 17px,#000 18px);mask:radial-gradient(circle,transparent 17px,#000 18px);opacity:.9}
+#mineTag{position:absolute;left:50%;top:calc(50% + 32px);transform:translateX(-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;background:rgba(8,10,28,.78);border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:16px;pointer-events:none}
+#mineTag i{width:13px;height:13px;border-radius:3px;transform:rotate(45deg)} #mineTag span{opacity:.75;font-size:13px}
+#gemRadar{position:absolute;left:50%;top:calc(74px + env(safe-area-inset-top,0px));transform:translateX(-50%);white-space:nowrap;background:rgba(6,40,60,.82);border:1px solid #5fe6ff;color:#d8f8ff;border-radius:999px;padding:5px 15px;font-size:16px;font-weight:700;pointer-events:none}
+#gemArrow{display:inline-block;color:#5fe6ff}
 #hotbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;margin-left:120px}
 .slot{width:46px;height:46px;border-radius:8px;background:var(--glass);border:2px solid var(--line);position:relative;display:flex;align-items:center;justify-content:center}
 .slot.sel{border-color:var(--sun);box-shadow:0 0 0 2px rgba(255,211,77,.3)}
@@ -323,6 +327,8 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
   <div id="planetHud" hidden>
     <div id="cross"></div>
     <div id="mineRing" hidden></div>
+    <div id="mineTag" hidden></div>
+    <div id="gemRadar" hidden><span id="gemArrow">⬆</span> <span id="gemText"></span></div>
     <div id="vitals" class="panel tl">
       <div class="lbl" id="planetLbl">Planet</div>
       <div class="bar" style="height:12px"><i id="hpFill"></i></div>
@@ -365,7 +371,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.7 · Diamonds + real minerals!</div>
+  <div id="verBig">Update 2.2.7 · Diamond finder!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">

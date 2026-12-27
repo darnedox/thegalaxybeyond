@@ -98,6 +98,10 @@ body.omd *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important
 #cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 3px #000}
 #cross:before{left:10px;top:2px;width:2px;height:18px} #cross:after{top:10px;left:2px;height:2px;width:18px}
 #mineRing{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);border-radius:50%;background:conic-gradient(var(--sun) var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 17px,#000 18px);mask:radial-gradient(circle,transparent 17px,#000 18px);opacity:.9}
+#mineTag{position:absolute;left:50%;top:calc(50% + 32px);transform:translateX(-50%);display:flex;align-items:center;gap:7px;white-space:nowrap;background:rgba(8,10,28,.78);border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:16px;pointer-events:none}
+#mineTag i{width:13px;height:13px;border-radius:3px;transform:rotate(45deg)} #mineTag span{opacity:.75;font-size:13px}
+#gemRadar{position:absolute;left:50%;top:calc(74px + env(safe-area-inset-top,0px));transform:translateX(-50%);white-space:nowrap;background:rgba(6,40,60,.82);border:1px solid #5fe6ff;color:#d8f8ff;border-radius:999px;padding:5px 15px;font-size:16px;font-weight:700;pointer-events:none}
+#gemArrow{display:inline-block;color:#5fe6ff}
 #hotbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;margin-left:120px}
 .slot{width:46px;height:46px;border-radius:8px;background:var(--glass);border:2px solid var(--line);position:relative;display:flex;align-items:center;justify-content:center}
 .slot.sel{border-color:var(--sun);box-shadow:0 0 0 2px rgba(255,211,77,.3)}
@@ -323,6 +327,8 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
   <div id="planetHud" hidden>
     <div id="cross"></div>
     <div id="mineRing" hidden></div>
+    <div id="mineTag" hidden></div>
+    <div id="gemRadar" hidden><span id="gemArrow">⬆</span> <span id="gemText"></span></div>
     <div id="vitals" class="panel tl">
       <div class="lbl" id="planetLbl">Planet</div>
       <div class="bar" style="height:12px"><i id="hpFill"></i></div>
@@ -365,7 +371,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.7 · Diamonds + real minerals!</div>
+  <div id="verBig">Update 2.2.7 · Diamond finder!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -1738,7 +1744,7 @@ const REAL_MINERALS = [
   ['Gold', '#ffcc33'], ['Topaz', '#ffb347'], ['Opal', '#cfe8ff'], ['Peridot', '#9acd32'], ['Aquamarine', '#7fd8e6'], ['Citrine', '#e8b923'],
   ['Platinum', '#e5e4e2'], ['Titanium', '#8e9aa6'], ['Tourmaline', '#d1477a'], ['Zircon', '#6fb7e0'], ['Tanzanite', '#5b4fd6'], ['Cobalt', '#2b4fd8'],
   ['Ruby', '#e0115f'], ['Sapphire', '#1560d0'], ['Emerald', '#50c878'], ['Uranium', '#7cff3a'], ['Chromium', '#c0c8d0'], ['Tungsten', '#7c8087'],
-  ['Diamond', '#b9f2ff'], ['Alexandrite', '#7a4da0'], ['Black Opal', '#2a3b52'], ['Red Beryl', '#c0344b'], ['Meteorite', '#6a6f78'], ['Moissanite', '#e8fbff'],
+  ['Diamond', '#5fe6ff'], ['Alexandrite', '#7a4da0'], ['Black Opal', '#2a3b52'], ['Red Beryl', '#c0344b'], ['Meteorite', '#6a6f78'], ['Moissanite', '#e8fbff'],
   ['Painite', '#b0522e'], ['Taaffeite', '#c98ab0'], ['Benitoite', '#3557d6'], ['Grandidierite', '#5fc9b8'], ['Jeremejevite', '#9fd8f0'], ['Musgravite', '#8a8fa0'],
 ];
 REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
@@ -1760,7 +1766,7 @@ function spreadRealMinerals(list) {
   }
 }
 const MAX_TIER = 10;
-/* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins deep in the caves, see hideDiamonds() in 06_planet.js.
+/* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins in the caves, see hideDiamonds() in 06_planet.js.
    DIAMOND is always the LAST entry of a planet's minerals. No planet has it as a common cave mineral any more. */
 const DIAMOND = MINERALS.findIndex(m => m.name === 'Diamond');
 
@@ -3467,13 +3473,13 @@ function genWorld() {
   P.world = world; P.spawn = { x: spawn.x + 0.5, y: hs + 1, z: spawn.z + 0.5 }; P.vc = { x: vc.x + 0.5, y: hv + 1, z: vc.z + 0.5 }; P.liq = liq;
 }
 
-/* 2.2.7: a few tiny diamond veins on deep cave walls. Always at least one block shows, so exploring finds them.
+/* 2.2.7: a few tiny diamond veins on cave walls. Always at least one block shows, and the diamond finder (06d_find.js) points to it.
    Higher tier planets hide more. Kept low on purpose: Diamond is tier 9 and one piece of gear costs only 3-6. */
 function hideDiamonds(world, hm, isAir, keepOut) {
-  const p = P.p, r = mulberry32(p.seed + 9999), ore = B.ORE + p.minerals.length - 1, veins = 3 + p.tier, maxSize = p.tier < 5 ? 2 : 3, placed = [];
+  const p = P.p, r = mulberry32(p.seed + 9999), ore = B.ORE + p.minerals.length - 1, veins = 8 + p.tier, maxSize = p.tier < 5 ? 2 : 3, placed = [];
   const canHold = (x, y, z) => { const t = world[idx(x, y, z)]; return t === B.ROCK || (t >= B.ORE && t !== ore); };
-  // deep spots first; flat or watery worlds may not have enough of them, so then look a bit higher up
-  for (const minDepth of [10, 7, 4]) for (let n = 0; n < 60000 && placed.length < veins; n++) {
+  // under the surface; flat or watery worlds may not have enough room, so then look a bit higher up
+  for (const minDepth of [6, 4]) for (let n = 0; n < 60000 && placed.length < veins; n++) {
     const x = 2 + Math.floor(r() * (W - 4)), z = 2 + Math.floor(r() * (D - 4)), top = hm[x + z * W] - minDepth; if (top < 2 || keepOut(x, z)) continue;
     const y = 1 + Math.floor(r() * (top - 1));
     if (!canHold(x, y, z) || !DIAMOND_DIRS.some(([a, b, c]) => isAir(x + a, y + b, z + c))) continue;
@@ -3831,15 +3837,17 @@ function buildCrystals() {
   if (!P.crystalGeo) {
     P.crystalGeo = OMD.on ? new THREE.ConeGeometry(0.13, 0.68, 4, 1, true).translate(0, 0.34, 0) : crystalGeometry();
     P.crystalMat = itemSurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0, flatShading: true }), 'gem');
-    P.crystalMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance += vColor * 0.55;\n#endif'); };
+    P.crystalMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor * 0.55;\n#endif'); }; // three.js names it USE_COLOR in fragment shaders; the wrong name left all crystals pale until 2.2.7
+    P.crystalMat.envMapIntensity = 0.5; // less white shine, so you can tell minerals apart by color
   }
-  const spots = [];
+  const spots = [], gemOre = B.ORE + P.p.minerals.indexOf(DIAMOND), gems = []; // 2.2.7: diamonds are bigger and twinkle
   for (let y = 1; y < H - 1; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const t = P.world[idx(x, y, z)]; if (t < B.ORE) continue;
     for (let d = 0; d < 6; d++) { const [dx, dy, dz] = CRYSTAL_DIRS[d], nx = x + dx, ny = y + dy, nz = z + dz;
       if (nx < 0 || nz < 0 || nx >= W || nz >= D || ny < 0 || ny >= H || P.world[idx(nx, ny, nz)] !== B.AIR) continue;
-      spots.push(x, y, z, d, t); }
+      spots.push(x, y, z, d, t); if (t === gemOre) gems.push([x, y, z, dx, dy, dz]); }
   }
+  setGems(gems);
   const n = spots.length / 5 * 2;
   if (P.crystals) { P.scene.remove(P.crystals); P.crystals.dispose && P.crystals.dispose(); }
   if (!n) { P.crystals = null; return; }
@@ -3848,7 +3856,7 @@ function buildCrystals() {
   let k = 0;
   for (let i = 0; i < spots.length; i += 5) {
     const x = spots[i], y = spots[i + 1], z = spots[i + 2], d = spots[i + 3], t = spots[i + 4], [dx, dy, dz] = CRYSTAL_DIRS[d];
-    nrm.set(dx, dy, dz); col.set(oreHex(P.p.minerals[t - B.ORE]));
+    nrm.set(dx, dy, dz); col.set(oreHex(P.p.minerals[t - B.ORE])).convertSRGBToLinear(); // true colors, not washed out
     let h = ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791) ^ (d * 2654435761)) >>> 0;
     const rnd = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
     for (let c = 0; c < 2; c++) {
@@ -3858,7 +3866,7 @@ function buildCrystals() {
       if (dx) pos.add(axis.set(0, u, v)); else if (dy) pos.add(axis.set(u, 0, v)); else pos.add(axis.set(u, v, 0));
       q.setFromUnitVectors(up, nrm);
       axis.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); q2.setFromAxisAngle(axis, 0.25 + rnd() * 0.35); q.premultiply(q2);
-      const s = c === 0 ? 1.15 + rnd() * 0.35 : 0.65 + rnd() * 0.4; sc.set(s, s, s);
+      const s = c === 0 ? 1.15 + rnd() * 0.35 : 0.65 + rnd() * 0.4; sc.setScalar(t === gemOre ? s * 1.5 : s);
       m.compose(pos, q, sc); im.setMatrixAt(k, m); im.setColorAt(k, col); k++;
     }
   }
@@ -4233,6 +4241,7 @@ function updatePlanet(dt, time) {
   // targeting
   const hit = raycastVoxel(eye, look, 6);
   buildUpdate(hit, ctrl);
+  findTick(time, ctrl);
   if (hit && ctrl && !BUILD.on) { P.highlight.visible = true; P.highlight.position.set(hit.x + 0.5 + hit.nx * 0.52, hit.y + 0.5 + hit.ny * 0.52, hit.z + 0.5 + hit.nz * 0.52); tmpB.copy(P.highlight.position).add(tmpC.set(hit.nx, hit.ny, hit.nz)); P.highlight.lookAt(tmpB); } else P.highlight.visible = false;
   // attack or mine
   PL.atkCD -= dt; PL.fireCD -= dt;
@@ -4721,6 +4730,46 @@ function forgetPeerEdits() {
     for (const i of touched) P.world[i] = P.base[i];
     applyPlanetEdits(); remeshCells(touched);
   }
+}
+/* ================= FINDING MINERALS (2.2.7) =================
+   1. Point at any ore: its name shows under the crosshair (from up to 16 blocks away).
+   2. Diamonds twinkle, so they stand out from the other crystals in a cave.
+   3. Diamond finder: within 28 blocks of a diamond, a pill at the top shows which way and how far. */
+const FIND = { LABEL: 16, RADAR: 28, tag: '', radar: '' };
+// buildCrystals() calls this with the open faces of every diamond: [x, y, z, dx, dy, dz]
+function setGems(faces) {
+  if (P.gems) P.gems.sprites.forEach(s => { P.scene.remove(s); s.material.dispose(); });
+  const cells = new Map();
+  for (const f of faces) { const k = f[0] + ',' + f[1] + ',' + f[2]; if (!cells.has(k)) cells.set(k, f); }
+  const list = [...cells.values()], sprites = list.map(([x, y, z, dx, dy, dz]) => {
+    const s = glowSprite('#c8f6ff', 1, 0.8); s.position.set(x + 0.5 + dx * 1.05, y + 0.5 + dy * 1.05, z + 0.5 + dz * 1.05); P.scene.add(s); return s;
+  });
+  P.gems = { list, sprites };
+}
+function rarityWord(m) { return m.id === DIAMOND ? 'Rare gem' : m.real ? 'Real mineral' : 'Space mineral'; }
+function findTick(time, ctrl) {
+  // name tag
+  const hit = ctrl && !BUILD.on ? raycastVoxel(eye, look, FIND.LABEL) : null;
+  const m = hit && hit.b >= B.ORE ? MINERALS[P.p.minerals[hit.b - B.ORE]] : null, tag = m ? m.name : '';
+  if (tag !== FIND.tag) {
+    FIND.tag = tag; const el = $('mineTag'); el.hidden = !m;
+    if (m) el.innerHTML = `<i style="background:${oreHex(m.id)}"></i><b>${escapeHtml(m.name)}</b><span>${rarityWord(m)} · Tier ${m.tier}</span>`;
+  }
+  // twinkle + nearest diamond
+  let best = null, bd = FIND.RADAR;
+  if (P.gems) P.gems.list.forEach((g, i) => {
+    const d = Math.hypot(g[0] + 0.5 - eye.x, g[1] + 0.5 - eye.y, g[2] + 0.5 - eye.z), s = P.gems.sprites[i];
+    s.visible = d < 45; if (s.visible) { const tw = Math.pow(Math.abs(Math.sin(time * 2.2 + i * 1.7)), 3); s.scale.setScalar(0.9 + tw * 1.5); s.material.opacity = 0.35 + tw * 0.6; }
+    if (d < bd) { bd = d; best = g; }
+  });
+  const el = $('gemRadar'), show = !!best && PL.deadT <= 0;
+  if (el.hidden === show) el.hidden = !show;
+  if (!show) { FIND.radar = ''; return; }
+  const dx = best[0] + 0.5 - eye.x, dy = best[1] + 0.5 - eye.y, dz = best[2] + 0.5 - eye.z, sy = Math.sin(PL.yaw), cy = Math.cos(PL.yaw);
+  const ang = Math.atan2(dx * cy - dz * sy, -dx * sy - dz * cy); // 0 = straight ahead, + = to the right
+  $('gemArrow').style.transform = `rotate(${(ang * 180 / Math.PI).toFixed(0)}deg)`;
+  const txt = `Diamond ${Math.max(1, Math.round(bd))} blocks away${dy < -3 ? ', below you' : dy > 3 ? ', above you' : ''}`;
+  if (txt !== FIND.radar) { FIND.radar = txt; $('gemText').textContent = txt; }
 }
 /* ================= COMBAT, MONSTERS, BOSS, VILLAGE, HELPERS ================= */
 let nowT = 0;
@@ -7778,7 +7827,7 @@ function updateStats() {
   $('stSystems').textContent = `${SYSTEMS.filter((x, s) => sysDone(s)).length}/${SYSTEMS.length}`; systemsCheck();
 }
 const HELP_SPACE = '<b>Flying</b><br><kbd>W</kbd> thrust · <kbd>S</kbd> brake<br><kbd>A</kbd> <kbd>D</kbd> turn · <kbd>↑</kbd> <kbd>↓</kbd> climb/dive<br><kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>N</kbd> nitro<br><kbd>L</kbd> land · <kbd>V</kbd> cockpit view<br><kbd>M</kbd> map · <kbd>J</kbd> Mission Log · <kbd>C</kbd> workshop · <kbd>I</kbd> inventory<br><kbd>K</kbd> Star Bits Shop<br><kbd>T</kbd> chat with your lobby<br>Edge Gate (or <kbd>L</kbd> near Earth): go home';
-const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> camera: 1st person / behind / front<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>Y</kbd> <b>garage</b>: spawn your go-kart or supercar, <kbd>E</kbd> to get in, <kbd>Y</kbd> to park (Shift boost) · Race Planet: pause menu<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
+const HELP_PLANET = '<b>On a planet</b><br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Space</kbd> jump · <kbd>Shift</kbd> run<br>In water: <kbd>Space</kbd> swim up · <kbd>Q</kbd> swim down<br>Mouse looks (or arrow keys)<br>Point at an ore to see its name<br>Hold left click: fire mining laser / swing sword<br>Right click: build · <kbd>1</kbd> mining laser · <kbd>2</kbd> sword · <kbd>3</kbd> laser gun<br><kbd>4</kbd>-<kbd>=</kbd> or wheel: pick material<br><kbd>F</kbd> laser gun (aim with the crosshair) · <kbd>V</kbd> camera: 1st person / behind / front<br><kbd>C</kbd> workshop · <kbd>I</kbd> inventory · <kbd>L</kbd> launch (at rocket) · <kbd>R</kbd> radio your rocket to you<br><kbd>H</kbd> <b>order your builders</b> / hide helpers · <kbd>J</kbd> Mission Log<br><kbd>X</kbd> use a Reward Multiplier (x2 mining)<br><kbd>K</kbd> <b>Star Bits Shop</b> · <kbd>G</kbd> throw a bomb<br><kbd>Y</kbd> <b>garage</b>: spawn your go-kart or supercar, <kbd>E</kbd> to get in, <kbd>Y</kbd> to park (Shift boost) · Race Planet: pause menu<br><kbd>P</kbd> PvP on/off · <kbd>T</kbd> chat<br><kbd>B</kbd> <b>easy build mode</b><br><kbd>U</kbd> climb out of a cave<br><kbd>E</kbd> talk to people on Earth · feed meat to a wild wolf';
 function setHelp() { $('help').innerHTML = mode === 'planet' ? HELP_PLANET : HELP_SPACE; }
 
 /* ---------- title screen ---------- */

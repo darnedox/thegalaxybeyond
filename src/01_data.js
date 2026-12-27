@@ -187,7 +187,7 @@ const REAL_MINERALS = [
   ['Gold', '#ffcc33'], ['Topaz', '#ffb347'], ['Opal', '#cfe8ff'], ['Peridot', '#9acd32'], ['Aquamarine', '#7fd8e6'], ['Citrine', '#e8b923'],
   ['Platinum', '#e5e4e2'], ['Titanium', '#8e9aa6'], ['Tourmaline', '#d1477a'], ['Zircon', '#6fb7e0'], ['Tanzanite', '#5b4fd6'], ['Cobalt', '#2b4fd8'],
   ['Ruby', '#e0115f'], ['Sapphire', '#1560d0'], ['Emerald', '#50c878'], ['Uranium', '#7cff3a'], ['Chromium', '#c0c8d0'], ['Tungsten', '#7c8087'],
-  ['Diamond', '#b9f2ff'], ['Alexandrite', '#7a4da0'], ['Black Opal', '#2a3b52'], ['Red Beryl', '#c0344b'], ['Meteorite', '#6a6f78'], ['Moissanite', '#e8fbff'],
+  ['Diamond', '#5fe6ff'], ['Alexandrite', '#7a4da0'], ['Black Opal', '#2a3b52'], ['Red Beryl', '#c0344b'], ['Meteorite', '#6a6f78'], ['Moissanite', '#e8fbff'],
   ['Painite', '#b0522e'], ['Taaffeite', '#c98ab0'], ['Benitoite', '#3557d6'], ['Grandidierite', '#5fc9b8'], ['Jeremejevite', '#9fd8f0'], ['Musgravite', '#8a8fa0'],
 ];
 REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
@@ -209,7 +209,7 @@ function spreadRealMinerals(list) {
   }
 }
 const MAX_TIER = 10;
-/* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins deep in the caves, see hideDiamonds() in 06_planet.js.
+/* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins in the caves, see hideDiamonds() in 06_planet.js.
    DIAMOND is always the LAST entry of a planet's minerals. No planet has it as a common cave mineral any more. */
 const DIAMOND = MINERALS.findIndex(m => m.name === 'Diamond');
 

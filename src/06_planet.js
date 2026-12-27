@@ -172,13 +172,13 @@ function genWorld() {
   P.world = world; P.spawn = { x: spawn.x + 0.5, y: hs + 1, z: spawn.z + 0.5 }; P.vc = { x: vc.x + 0.5, y: hv + 1, z: vc.z + 0.5 }; P.liq = liq;
 }
 
-/* 2.2.7: a few tiny diamond veins on deep cave walls. Always at least one block shows, so exploring finds them.
+/* 2.2.7: a few tiny diamond veins on cave walls. Always at least one block shows, and the diamond finder (06d_find.js) points to it.
    Higher tier planets hide more. Kept low on purpose: Diamond is tier 9 and one piece of gear costs only 3-6. */
 function hideDiamonds(world, hm, isAir, keepOut) {
-  const p = P.p, r = mulberry32(p.seed + 9999), ore = B.ORE + p.minerals.length - 1, veins = 3 + p.tier, maxSize = p.tier < 5 ? 2 : 3, placed = [];
+  const p = P.p, r = mulberry32(p.seed + 9999), ore = B.ORE + p.minerals.length - 1, veins = 8 + p.tier, maxSize = p.tier < 5 ? 2 : 3, placed = [];
   const canHold = (x, y, z) => { const t = world[idx(x, y, z)]; return t === B.ROCK || (t >= B.ORE && t !== ore); };
-  // deep spots first; flat or watery worlds may not have enough of them, so then look a bit higher up
-  for (const minDepth of [10, 7, 4]) for (let n = 0; n < 60000 && placed.length < veins; n++) {
+  // under the surface; flat or watery worlds may not have enough room, so then look a bit higher up
+  for (const minDepth of [6, 4]) for (let n = 0; n < 60000 && placed.length < veins; n++) {
     const x = 2 + Math.floor(r() * (W - 4)), z = 2 + Math.floor(r() * (D - 4)), top = hm[x + z * W] - minDepth; if (top < 2 || keepOut(x, z)) continue;
     const y = 1 + Math.floor(r() * (top - 1));
     if (!canHold(x, y, z) || !DIAMOND_DIRS.some(([a, b, c]) => isAir(x + a, y + b, z + c))) continue;
@@ -536,15 +536,17 @@ function buildCrystals() {
   if (!P.crystalGeo) {
     P.crystalGeo = OMD.on ? new THREE.ConeGeometry(0.13, 0.68, 4, 1, true).translate(0, 0.34, 0) : crystalGeometry();
     P.crystalMat = itemSurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0, flatShading: true }), 'gem');
-    P.crystalMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance += vColor * 0.55;\n#endif'); };
+    P.crystalMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor * 0.55;\n#endif'); }; // three.js names it USE_COLOR in fragment shaders; the wrong name left all crystals pale until 2.2.7
+    P.crystalMat.envMapIntensity = 0.5; // less white shine, so you can tell minerals apart by color
   }
-  const spots = [];
+  const spots = [], gemOre = B.ORE + P.p.minerals.indexOf(DIAMOND), gems = []; // 2.2.7: diamonds are bigger and twinkle
   for (let y = 1; y < H - 1; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const t = P.world[idx(x, y, z)]; if (t < B.ORE) continue;
     for (let d = 0; d < 6; d++) { const [dx, dy, dz] = CRYSTAL_DIRS[d], nx = x + dx, ny = y + dy, nz = z + dz;
       if (nx < 0 || nz < 0 || nx >= W || nz >= D || ny < 0 || ny >= H || P.world[idx(nx, ny, nz)] !== B.AIR) continue;
-      spots.push(x, y, z, d, t); }
+      spots.push(x, y, z, d, t); if (t === gemOre) gems.push([x, y, z, dx, dy, dz]); }
   }
+  setGems(gems);
   const n = spots.length / 5 * 2;
   if (P.crystals) { P.scene.remove(P.crystals); P.crystals.dispose && P.crystals.dispose(); }
   if (!n) { P.crystals = null; return; }
@@ -553,7 +555,7 @@ function buildCrystals() {
   let k = 0;
   for (let i = 0; i < spots.length; i += 5) {
     const x = spots[i], y = spots[i + 1], z = spots[i + 2], d = spots[i + 3], t = spots[i + 4], [dx, dy, dz] = CRYSTAL_DIRS[d];
-    nrm.set(dx, dy, dz); col.set(oreHex(P.p.minerals[t - B.ORE]));
+    nrm.set(dx, dy, dz); col.set(oreHex(P.p.minerals[t - B.ORE])).convertSRGBToLinear(); // true colors, not washed out
     let h = ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791) ^ (d * 2654435761)) >>> 0;
     const rnd = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
     for (let c = 0; c < 2; c++) {
@@ -563,7 +565,7 @@ function buildCrystals() {
       if (dx) pos.add(axis.set(0, u, v)); else if (dy) pos.add(axis.set(u, 0, v)); else pos.add(axis.set(u, v, 0));
       q.setFromUnitVectors(up, nrm);
       axis.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); q2.setFromAxisAngle(axis, 0.25 + rnd() * 0.35); q.premultiply(q2);
-      const s = c === 0 ? 1.15 + rnd() * 0.35 : 0.65 + rnd() * 0.4; sc.set(s, s, s);
+      const s = c === 0 ? 1.15 + rnd() * 0.35 : 0.65 + rnd() * 0.4; sc.setScalar(t === gemOre ? s * 1.5 : s);
       m.compose(pos, q, sc); im.setMatrixAt(k, m); im.setColorAt(k, col); k++;
     }
   }
@@ -938,6 +940,7 @@ function updatePlanet(dt, time) {
   // targeting
   const hit = raycastVoxel(eye, look, 6);
   buildUpdate(hit, ctrl);
+  findTick(time, ctrl);
   if (hit && ctrl && !BUILD.on) { P.highlight.visible = true; P.highlight.position.set(hit.x + 0.5 + hit.nx * 0.52, hit.y + 0.5 + hit.ny * 0.52, hit.z + 0.5 + hit.nz * 0.52); tmpB.copy(P.highlight.position).add(tmpC.set(hit.nx, hit.ny, hit.nz)); P.highlight.lookAt(tmpB); } else P.highlight.visible = false;
   // attack or mine
   PL.atkCD -= dt; PL.fireCD -= dt;
