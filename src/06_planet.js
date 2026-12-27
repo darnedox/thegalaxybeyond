@@ -122,6 +122,7 @@ function genWorld() {
   }
   // ores grow on cave walls underground (rarer ones deeper down)
   const isAir = (x, y, z) => x >= 0 && z >= 0 && x < W && z < D && y < H && world[idx(x, y, z)] === B.AIR;
+  const real2 = p.earth ? [0.82, 0.915] : [0.86, 0.94]; // 2.2.7: the second real mineral is thinner (Earth keeps its Copper as it was)
   for (let y = 1; y < H - 12; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const i = idx(x, y, z), t = world[i]; if (t !== B.ROCK && t !== B.SOIL) continue;
     const depth = hm[x + z * W] - y; if (depth < 2) continue;
@@ -129,7 +130,7 @@ function genWorld() {
     for (let k = p.minerals.length - 2; k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals (the last one, Diamond, is hidden by hideDiamonds)
       if (depth < [2, 4, 7, 10, 3, 3][k]) continue;
       const v = vnoise3(x * 0.3, y * 0.3, z * 0.3, s + 100 + k * 37);
-      if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, 0.82][k] : [0.86, 0.89, 0.91, 0.93, 0.915, 0.915][k])) { world[i] = B.ORE + k; break; }
+      if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, real2[0]][k] : [0.86, 0.89, 0.91, 0.93, 0.915, real2[1]][k])) { world[i] = B.ORE + k; break; }
     }
   }
   hideDiamonds(world, hm, isAir, keepOut);

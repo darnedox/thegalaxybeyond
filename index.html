@@ -365,7 +365,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.7 · Hidden diamonds!</div>
+  <div id="verBig">Update 2.2.7 · Diamonds + real minerals!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -1743,6 +1743,22 @@ const REAL_MINERALS = [
 ];
 REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
 const realOfTier = (tier, rr) => MINERAL_COUNT + (Math.min(10, Math.max(1, tier)) - 1) * 6 + Math.floor(rr() * 6);
+/* 2.2.7: every planet also gets a second real mineral, in thinner patches than the first. The random first picks leave some
+   minerals out of a galaxy completely, so this one is always the real mineral with the fewest planets so far (never a higher
+   tier than the planet). Every real mineral ends up on several planets of every galaxy. */
+const EARTH_REAL = [200, 206];
+function spreadRealMinerals(list) {
+  const count = {}, SLOT = 4;
+  for (const p of list) count[p.minerals[SLOT]] = (count[p.minerals[SLOT]] || 0) + 1;
+  for (const p of list.slice().sort((a, b) => a.tier - b.tier || a.id - b.id)) { // easy planets first: they have the fewest choices
+    let best = null, bestCost = Infinity;
+    for (const m of MINERALS) {
+      if (!m.real || m.id === DIAMOND || m.tier > p.tier || m.id === p.minerals[SLOT]) continue;
+      const cost = (count[m.id] || 0) * 100 + (p.tier - m.tier); if (cost < bestCost) { best = m; bestCost = cost; }
+    }
+    p.minerals.splice(SLOT + 1, 0, best.id); count[best.id] = (count[best.id] || 0) + 1;
+  }
+}
 const MAX_TIER = 10;
 /* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins deep in the caves, see hideDiamonds() in 06_planet.js.
    DIAMOND is always the LAST entry of a planet's minerals. No planet has it as a common cave mineral any more. */
@@ -1849,6 +1865,7 @@ const PLANETS = (() => {
       i++;
     }
   }
+  spreadRealMinerals(list);
   GALAXY.endAng = ang; GALAXY.endRad = rad * GALAXY.spread;
   return list;
 })();
@@ -1856,7 +1873,7 @@ const EDGE_GATE = new V3(Math.cos(GALAXY.endAng) * (GALAXY.endRad + 2200), 300, 
 
 /* Home sweet home: Earth in the year 2964. Not one of the galaxy planets (id -1),
    so it never counts toward exploring. Safe: no monsters, no boss. */
-const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206, DIAMOND],
+const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, ...EARTH_REAL, DIAMOND],
   theme: Object.assign({}, THEMES[0], { key: 'earth', label: 'Home world', top: '#5cc24f', soil: '#7a5530', rock: '#7d828c', wood: '#7a4e2d', cap: '#3f9a3a',
     skyTop: '#3d86e8', skyBot: '#cdeeff', grav: 22 }) };
 const EARTH_RELICS = ['Old smartphone from 2024', 'Moon rock', 'Golden space record', 'Dinosaur fossil', 'Robot dog toy', 'First Mars rover wheel',
@@ -3400,6 +3417,7 @@ function genWorld() {
   }
   // ores grow on cave walls underground (rarer ones deeper down)
   const isAir = (x, y, z) => x >= 0 && z >= 0 && x < W && z < D && y < H && world[idx(x, y, z)] === B.AIR;
+  const real2 = p.earth ? [0.82, 0.915] : [0.86, 0.94]; // 2.2.7: the second real mineral is thinner (Earth keeps its Copper as it was)
   for (let y = 1; y < H - 12; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
     const i = idx(x, y, z), t = world[i]; if (t !== B.ROCK && t !== B.SOIL) continue;
     const depth = hm[x + z * W] - y; if (depth < 2) continue;
@@ -3407,7 +3425,7 @@ function genWorld() {
     for (let k = p.minerals.length - 2; k >= 0; k--) { // 2.1.7: k 4-5 are real-life minerals (the last one, Diamond, is hidden by hideDiamonds)
       if (depth < [2, 4, 7, 10, 3, 3][k]) continue;
       const v = vnoise3(x * 0.3, y * 0.3, z * 0.3, s + 100 + k * 37);
-      if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, 0.82][k] : [0.86, 0.89, 0.91, 0.93, 0.915, 0.915][k])) { world[i] = B.ORE + k; break; }
+      if (v > (wall ? [0.76, 0.79, 0.82, 0.84, 0.82, real2[0]][k] : [0.86, 0.89, 0.91, 0.93, 0.915, real2[1]][k])) { world[i] = B.ORE + k; break; }
     }
   }
   hideDiamonds(world, hm, isAir, keepOut);

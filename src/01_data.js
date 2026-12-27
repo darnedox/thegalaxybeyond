@@ -192,6 +192,22 @@ const REAL_MINERALS = [
 ];
 REAL_MINERALS.forEach(([name, hex], j) => MINERALS.push({ id: MINERAL_COUNT + j, name, tier: 1 + Math.floor(j / 6), hex, real: true }));
 const realOfTier = (tier, rr) => MINERAL_COUNT + (Math.min(10, Math.max(1, tier)) - 1) * 6 + Math.floor(rr() * 6);
+/* 2.2.7: every planet also gets a second real mineral, in thinner patches than the first. The random first picks leave some
+   minerals out of a galaxy completely, so this one is always the real mineral with the fewest planets so far (never a higher
+   tier than the planet). Every real mineral ends up on several planets of every galaxy. */
+const EARTH_REAL = [200, 206];
+function spreadRealMinerals(list) {
+  const count = {}, SLOT = 4;
+  for (const p of list) count[p.minerals[SLOT]] = (count[p.minerals[SLOT]] || 0) + 1;
+  for (const p of list.slice().sort((a, b) => a.tier - b.tier || a.id - b.id)) { // easy planets first: they have the fewest choices
+    let best = null, bestCost = Infinity;
+    for (const m of MINERALS) {
+      if (!m.real || m.id === DIAMOND || m.tier > p.tier || m.id === p.minerals[SLOT]) continue;
+      const cost = (count[m.id] || 0) * 100 + (p.tier - m.tier); if (cost < bestCost) { best = m; bestCost = cost; }
+    }
+    p.minerals.splice(SLOT + 1, 0, best.id); count[best.id] = (count[best.id] || 0) + 1;
+  }
+}
 const MAX_TIER = 10;
 /* 2.2.7: Diamonds hide on every planet (and Earth) as a few tiny veins deep in the caves, see hideDiamonds() in 06_planet.js.
    DIAMOND is always the LAST entry of a planet's minerals. No planet has it as a common cave mineral any more. */
@@ -298,6 +314,7 @@ const PLANETS = (() => {
       i++;
     }
   }
+  spreadRealMinerals(list);
   GALAXY.endAng = ang; GALAXY.endRad = rad * GALAXY.spread;
   return list;
 })();
@@ -305,7 +322,7 @@ const EDGE_GATE = new V3(Math.cos(GALAXY.endAng) * (GALAXY.endRad + 2200), 300, 
 
 /* Home sweet home: Earth in the year 2964. Not one of the galaxy planets (id -1),
    so it never counts toward exploring. Safe: no monsters, no boss. */
-const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, 200, 206, DIAMOND],
+const EARTH = { id: -1, earth: true, name: 'Earth', tier: 1, boss: false, seed: 2964, radius: 380, pos: new V3(), minerals: [0, 1, 2, 20, ...EARTH_REAL, DIAMOND],
   theme: Object.assign({}, THEMES[0], { key: 'earth', label: 'Home world', top: '#5cc24f', soil: '#7a5530', rock: '#7d828c', wood: '#7a4e2d', cap: '#3f9a3a',
     skyTop: '#3d86e8', skyBot: '#cdeeff', grav: 22 }) };
 const EARTH_RELICS = ['Old smartphone from 2024', 'Moon rock', 'Golden space record', 'Dinosaur fossil', 'Robot dog toy', 'First Mars rover wheel',
