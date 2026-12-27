@@ -1,15 +1,15 @@
 /* ================= RENDERER ================= */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !OMD.on, powerPreference: 'high-performance' });
 let QUALITY = 'high';
 // 2.1.2 lag reducer: a setting on this computer (title screen button). Lower resolution, no shadows,
 // no bloom, shorter view distance and fewer clouds.
-const LITE = { on: (() => { try { return localStorage.getItem('galaxy-beyond-lite') === '1'; } catch (e) { return false; } })() };
-const litePR = () => LITE.on ? Math.min(devicePixelRatio || 1, 1) * 0.75 : Math.min(devicePixelRatio || 1, 2);
+const LITE = { on: OMD.on || (() => { try { return localStorage.getItem('galaxy-beyond-lite') === '1'; } catch (e) { return false; } })() };
+const litePR = () => OMD.on ? omdPR() : LITE.on ? Math.min(devicePixelRatio || 1, 1) * 0.75 : Math.min(devicePixelRatio || 1, 2);
 renderer.setPixelRatio(litePR());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = OMD.on ? 0.88 : 1.05; // simple lighting is a bit brighter
 renderer.shadowMap.enabled = !LITE.on;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
@@ -50,6 +50,7 @@ function initPost() {
   } catch (e) { console.warn('post fx off', e); POST.on = false; }
 }
 function renderFrame(scene, cam, dt) {
+  if (OMD.on) { renderer.toneMapping = THREE.ACESFilmicToneMapping; omdTune(); omdRender(scene, cam); return; }
   if (POST.on) {
     // if the computer is struggling, quietly switch the fancy effects off
     if (dt > 0.045) POST.slow += dt; else POST.slow = Math.max(0, POST.slow - dt * 0.5);
@@ -61,6 +62,7 @@ function renderFrame(scene, cam, dt) {
   } else { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, cam); }
 }
 function setLite(on) {
+  if (OMD.on) return; // OMD mode already includes the lag reducer
   LITE.on = !!on; try { localStorage.setItem('galaxy-beyond-lite', LITE.on ? '1' : '0'); } catch (e) { }
   renderer.setPixelRatio(litePR()); renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !LITE.on;
@@ -582,6 +584,7 @@ const FABRIC = canvasTex(256, (x, s) => {
 }, 2);
 // turn a plain material into a realistic one
 function itemSurface(m, kind) {
+  if (OMD.on) return m; // plain colours
   if (ITEM_ENV) { m.envMap = ITEM_ENV; m.envMapIntensity = kind === 'gem' ? 1.4 : 1.0; }
   if (kind === 'metal') { m.map = BRUSHED; m.roughnessMap = BRUSHED; m.metalness = Math.max(m.metalness, 0.75); m.roughness = 0.55; }
   if (kind === 'grip') { m.map = KNURL; m.bumpMap = KNURL; m.bumpScale = 0.004; m.metalness = 0.2; m.roughness = 0.8; }

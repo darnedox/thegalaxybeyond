@@ -100,6 +100,7 @@ $('bStart').addEventListener('click', () => {
 });
 $('bLite').addEventListener('click', () => { setLite(!LITE.on); toast(LITE.on ? 'Lag reducer ON: smoother game, simpler graphics.' : 'Lag reducer off: full graphics.', 'good'); });
 setLite(LITE.on);
+omdInit();
 $('bFriends').addEventListener('click', () => { $('lobbyBox').hidden = !$('lobbyBox').hidden; });
 $('bHost').addEventListener('click', () => { audioInit(); netHost(); });
 $('bJoin').addEventListener('click', () => { audioInit(); netJoin(); });

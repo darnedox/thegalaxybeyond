@@ -38,6 +38,7 @@ function updateSpace(dt, time) {
     const camD = spaceCam.position.distanceTo(p.pos);
     p.dot.scale.setScalar(Math.max(p.radius * 2.6, camD * 0.02)); p.dot.material.opacity = smooth(p.radius * 4, p.radius * 12, camD) * (canLandOn(p) ? 0.95 : 0.3);
     p.mesh.rotation.y += dt * 0.02;
+    if (OMD.on) { p.mesh.visible = camD < p.radius * 80; p.atmo.visible = camD < p.radius * 14; } // far planets are just their glow dot
     const unsaved = p.boss && !save.saved.includes(p.id);
     p.beacon.visible = p.boss; p.beacon.material.color.set(unsaved ? '#ff4060' : '#5affc8'); p.beacon.material.opacity = 0.6 + 0.4 * Math.sin(time * 4);
   }

@@ -32,6 +32,7 @@ input{font-family:var(--ui)}
 
 /* Title */
 #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));background:radial-gradient(ellipse at center,rgba(5,4,15,0) 0%,rgba(5,4,15,.55) 70%);overflow-y:auto}
+body.omd *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
 #splash{font-family:var(--display);color:#ffe14d;font-size:clamp(13px,1.9vw,20px);text-align:center;max-width:min(560px,90vw);margin:6px auto 12px;transform:rotate(-4deg);text-shadow:0 2px 0 #7a3a00,0 0 18px rgba(255,211,77,.55);animation:splashPulse 1.1s ease-in-out infinite alternate}
 @keyframes splashPulse{from{transform:rotate(-4deg) scale(1)}to{transform:rotate(-4deg) scale(1.07)}}
 #verBig{font-family:var(--display);font-size:clamp(16px,2.4vw,26px);color:#fff;background:linear-gradient(90deg,#ff5a7a,#a77bff);padding:2px 14px;border-radius:999px;margin:-12px auto 2px;box-shadow:0 4px 18px rgba(167,123,255,.45);letter-spacing:.04em;width:max-content}
@@ -282,7 +283,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="loading">Loading the galaxy…</div>
 
 <div id="underTint" hidden style="position:fixed;inset:0;pointer-events:none;opacity:.3"></div>
-<div id="verTag">Update 2.2.5</div>
+<div id="verTag">Update 2.2.6</div>
 <div id="hud" hidden>
   <div class="tr">
     <div id="stats" class="panel">
@@ -364,7 +365,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 <div id="title" hidden>
   <h1>The Galaxy<br>Beyond</h1>
   <div id="splash"></div>
-  <div id="verBig">Update 2.2.5 · Secret codes!</div>
+  <div id="verBig">Update 2.2.6 · OMD mode!</div>
   <div class="tag">Year 2964. Space Inc. needs a pilot. Pick your hero.</div>
   <div id="heroGrid"></div>
   <div class="row">
@@ -389,8 +390,9 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
     <input id="seedIn" maxlength="6" inputmode="numeric" placeholder="any number" autocomplete="off" style="width:110px">
     <button id="bSeed" class="btn ghost small" type="button">New galaxy</button>
     <button id="bReset" class="btn ghost small" type="button">New game (erase save)</button>
-    <button id="bLite" class="btn ghost small" type="button" title="Turns off shadows and glow effects, lowers the resolution and view distance so the game runs smoother on slower computers">Lag reducer: off</button></div>
-  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction", "Epilogue" and "Future Fantasy" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo, "Hyperspin" by Waterflame, "Bossfight" by lchavasse. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.2.4</span></div>
+    <button id="bLite" class="btn ghost small" type="button" title="Turns off shadows and glow effects, lowers the resolution and view distance so the game runs smoother on slower computers">Lag reducer: off</button>
+    <button id="bOmd" class="btn ghost small" type="button" title="Old Model Device mode: for old phones, tablets and laptops. Much simpler graphics, much less lag. Restarts the game page; your save is kept.">OMD mode: off</button></div>
+  <div class="credit">Game design by David Jr. Music: "Shine", "Sphere", "High Tide", "Malediction", "Epilogue" and "Future Fantasy" by Creo, "No Way Back" by Exyl, "Cosmic War" by Exyl &amp; Creo, "Hyperspin" by Waterflame, "Bossfight" by lchavasse. Best on a computer with a keyboard and mouse. <span style="opacity:.7">Version 2.2.6</span></div>
 </div>
 
 <div id="invBox" class="sheet" hidden>
@@ -458,7 +460,7 @@ body.touch #bossBar{top:calc(110px + env(safe-area-inset-top,0px))}
 
 <div id="pauseBox" class="sheet" hidden>
   <div class="box">
-    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.5</span></header>
+    <header style="display:flex;align-items:center"><h3>Paused</h3><span id="pauseVer">Update 2.2.6</span></header>
     <div class="cardbody" style="overflow:auto">
       <div class="row" style="justify-content:flex-start">
         <button class="btn" id="bResume" type="button">Resume</button>
@@ -1447,6 +1449,106 @@ if(!window.THREE){var l=document.getElementById("loading");l.textContent="Could 
 	THREE.UnrealBloomPass = UnrealBloomPass;
 
 } )();
+/* ================= OMD MODE (2.2.6): Old Model Device mode =================
+   For old phones, tablets and laptops. A setting on this device only (title screen button), stronger than the
+   lag reducer and it includes everything the lag reducer does. It is read once when the page loads, because it
+   changes how every model is built, so the button saves it and reloads the page.
+   Looks only: worlds, monsters, rewards and lobbies are exactly the same. */
+const OMD = { KEY: 'galaxy-beyond-omd', on: false, FOG: 50, CULL: 62, scale: 1, t: 0, frames: 0, slow: 0 };
+try { OMD.on = localStorage.getItem(OMD.KEY) === '1'; } catch (e) { }
+
+if (OMD.on) {
+  document.body.classList.add('omd');
+  // Rounded shapes use about half as many slices
+  const lo = (n, min) => n === undefined || n <= min ? n : Math.max(min, Math.round(n * 0.45));
+  const S = THREE.SphereGeometry, C = THREE.CylinderGeometry, K = THREE.ConeGeometry, T = THREE.TorusGeometry, U = THREE.TubeGeometry;
+  THREE.SphereGeometry = class extends S { constructor(r, w, h, ...o) { super(r, lo(w, 8), lo(h, 6), ...o); } };
+  THREE.CylinderGeometry = class extends C { constructor(a, b, h, s, ...o) { super(a, b, h, lo(s, 8), ...o); } };
+  THREE.ConeGeometry = class extends K { constructor(r, h, s, ...o) { super(r, h, lo(s, 8), ...o); } };
+  THREE.TorusGeometry = class extends T { constructor(r, t, a, b, ...o) { super(r, t, lo(a, 5), lo(b, 14), ...o); } };
+  THREE.TubeGeometry = class extends U { constructor(p, a, r, b, ...o) { super(p, lo(a, 10), r, lo(b, 5), ...o); } };
+  for (const n of ['IcosahedronGeometry', 'DodecahedronGeometry', 'OctahedronGeometry']) {
+    const G = THREE[n]; THREE[n] = class extends G { constructor(r, d) { super(r, Math.min(d || 0, 1)); } };
+  }
+  // Simple cartoon lighting (worked out per corner) instead of realistic lighting (worked out per pixel)
+  const L = THREE.MeshLambertMaterial, SKIP = ['roughness', 'metalness', 'flatShading', 'envMap', 'envMapIntensity', 'roughnessMap', 'metalnessMap', 'bumpMap', 'bumpScale', 'normalMap', 'normalScale'];
+  THREE.MeshStandardMaterial = class extends L { constructor(p) { const q = Object.assign({}, p); for (const k of SKIP) delete q[k]; super(q); } };
+}
+
+// Screen sharpness. Small phone screens keep more of it so text on signs stays readable.
+function omdPR() { return Math.min(devicePixelRatio || 1, 1) * clamp(400 / Math.min(innerWidth, innerHeight), 0.65, 1) * OMD.scale; }
+// Still under 25 frames a second? Lower the sharpness a step (at most twice).
+function omdTune() {
+  const now = performance.now(); if (!OMD.t || document.hidden || now - OMD.last > 1000) { OMD.t = now; OMD.frames = 0; }
+  OMD.last = now; OMD.frames++;
+  if (now - OMD.t < 2000) return;
+  const fps = OMD.frames * 1000 / (now - OMD.t); OMD.t = now; OMD.frames = 0;
+  OMD.slow = fps < 25 ? OMD.slow + 1 : 0;
+  if (OMD.slow >= 2 && OMD.scale > 0.7) { OMD.slow = 0; OMD.scale -= 0.17; renderer.setPixelRatio(omdPR()); }
+}
+// Draw a planet without the people, animals and monsters that are fully hidden by the fog. They are only skipped
+// for the drawing and switched straight back on, so the game code never notices.
+const _omdHid = [];
+function omdRender(scene, cam) {
+  if (P && scene === P.scene) {
+    const c = cam.position, far = (scene.fog.far + 14) ** 2;
+    for (const o of scene.children) {
+      if (!o.isGroup || !o.visible || (o.position.x === 0 && o.position.z === 0)) continue;
+      if (o.position.distanceToSquared(c) > far) { o.visible = false; _omdHid.push(o); }
+    }
+  }
+  try { renderer.render(scene, cam); } finally { for (const o of _omdHid) o.visible = true; _omdHid.length = 0; }
+}
+// Asteroids: only the ones near the camera are moved and drawn (there are thousands across the galaxy).
+function omdRocks(mesh, list) {
+  const cols = list.map((a, i) => { const c = new THREE.Color(); mesh.getColorAt(i, c); return c; });
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(); let near = [], t = 0;
+  return dt => {
+    t -= dt;
+    if (t <= 0) {
+      t = 0.3; near = []; const c = spaceCam.position;
+      for (let i = 0; i < list.length; i++) if (list[i].pos.distanceToSquared(c) < 2400 * 2400) { mesh.setColorAt(near.length, cols[i]); near.push(list[i]); }
+      mesh.count = near.length; mesh.visible = near.length > 0; mesh.instanceColor.needsUpdate = true;
+    }
+    if (!near.length) return;
+    for (let i = 0; i < near.length; i++) {
+      const a = near[i]; a.rot.x += a.spin.x * dt; a.rot.y += a.spin.y * dt; q.setFromEuler(a.rot); s.setScalar(a.alive ? a.size : 0.0001);
+      m.compose(a.pos, q, s); mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.updateRange.count = near.length * 16; mesh.instanceMatrix.needsUpdate = true;
+  };
+}
+// Ore crystals: a planet has over ten thousand, so only the ones near you are drawn.
+function omdCrystals(im, fresh) {
+  const u = im.userData, p = PL.pos;
+  if (fresh) { u.m = im.instanceMatrix.array.slice(); u.c = im.instanceColor.array.slice(); }
+  else if (Math.hypot(p.x - u.x, p.y - u.y, p.z - u.z) < 3) return;
+  u.x = p.x; u.y = p.y; u.z = p.z;
+  const M = im.instanceMatrix.array, C = im.instanceColor.array; let k = 0;
+  for (let i = 0, j = 0; i < u.m.length; i += 16, j += 3) {
+    const dx = u.m[i + 12] - p.x, dy = u.m[i + 13] - p.y, dz = u.m[i + 14] - p.z; if (dx * dx + dy * dy + dz * dz > 32 * 32) continue;
+    for (let q = 0; q < 16; q++) M[k * 16 + q] = u.m[i + q];
+    C[k * 3] = u.c[j]; C[k * 3 + 1] = u.c[j + 1]; C[k * 3 + 2] = u.c[j + 2]; k++;
+  }
+  im.count = k; im.visible = k > 0; im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
+}
+function omdToggle() {
+  if (NET.mode) { toast('Leave the lobby first, then switch OMD mode.'); return; }
+  try {
+    const n = cleanName($('uname').value); if (n) save.name = n; writeSave();
+    localStorage.setItem(OMD.KEY, OMD.on ? '0' : '1');
+  } catch (e) { toast('This browser is not letting the game save settings, so OMD mode cannot be switched.', 'bad'); return; }
+  try { sessionStorage.setItem('galaxy-beyond-omd-toast', '1'); } catch (e) { }
+  location.reload();
+}
+function omdInit() {
+  const b = $('bOmd'); b.textContent = `OMD mode: ${OMD.on ? 'ON' : 'off'}`; b.classList.toggle('ghost', !OMD.on); b.setAttribute('aria-pressed', OMD.on);
+  b.addEventListener('click', omdToggle);
+  if (OMD.on) { const l = $('bLite'); l.disabled = true; l.textContent = 'Lag reducer: in OMD'; }
+  try {
+    if (sessionStorage.getItem('galaxy-beyond-omd-toast')) { sessionStorage.removeItem('galaxy-beyond-omd-toast'); toast(OMD.on ? 'OMD mode ON (Old Model Device): simple graphics, way less lag.' : 'OMD mode off: full graphics are back.', 'good'); }
+  } catch (e) { }
+}
 'use strict';
 /* ================= UTILITIES ================= */
 const $ = id => document.getElementById(id);
@@ -1770,17 +1872,17 @@ function addMineral(id, n = 1) { const first = !(id in save.minerals); save.mine
 function addBlock(t, n = 1) { save.blocks[t] = (save.blocks[t] || 0) + n; }
 function mineralsFound() { return Object.keys(save.minerals).length; }
 /* ================= RENDERER ================= */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !OMD.on, powerPreference: 'high-performance' });
 let QUALITY = 'high';
 // 2.1.2 lag reducer: a setting on this computer (title screen button). Lower resolution, no shadows,
 // no bloom, shorter view distance and fewer clouds.
-const LITE = { on: (() => { try { return localStorage.getItem('galaxy-beyond-lite') === '1'; } catch (e) { return false; } })() };
-const litePR = () => LITE.on ? Math.min(devicePixelRatio || 1, 1) * 0.75 : Math.min(devicePixelRatio || 1, 2);
+const LITE = { on: OMD.on || (() => { try { return localStorage.getItem('galaxy-beyond-lite') === '1'; } catch (e) { return false; } })() };
+const litePR = () => OMD.on ? omdPR() : LITE.on ? Math.min(devicePixelRatio || 1, 1) * 0.75 : Math.min(devicePixelRatio || 1, 2);
 renderer.setPixelRatio(litePR());
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = OMD.on ? 0.88 : 1.05; // simple lighting is a bit brighter
 renderer.shadowMap.enabled = !LITE.on;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
@@ -1821,6 +1923,7 @@ function initPost() {
   } catch (e) { console.warn('post fx off', e); POST.on = false; }
 }
 function renderFrame(scene, cam, dt) {
+  if (OMD.on) { renderer.toneMapping = THREE.ACESFilmicToneMapping; omdTune(); omdRender(scene, cam); return; }
   if (POST.on) {
     // if the computer is struggling, quietly switch the fancy effects off
     if (dt > 0.045) POST.slow += dt; else POST.slow = Math.max(0, POST.slow - dt * 0.5);
@@ -1832,6 +1935,7 @@ function renderFrame(scene, cam, dt) {
   } else { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, cam); }
 }
 function setLite(on) {
+  if (OMD.on) return; // OMD mode already includes the lag reducer
   LITE.on = !!on; try { localStorage.setItem('galaxy-beyond-lite', LITE.on ? '1' : '0'); } catch (e) { }
   renderer.setPixelRatio(litePR()); renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = !LITE.on;
@@ -2353,6 +2457,7 @@ const FABRIC = canvasTex(256, (x, s) => {
 }, 2);
 // turn a plain material into a realistic one
 function itemSurface(m, kind) {
+  if (OMD.on) return m; // plain colours
   if (ITEM_ENV) { m.envMap = ITEM_ENV; m.envMapIntensity = kind === 'gem' ? 1.4 : 1.0; }
   if (kind === 'metal') { m.map = BRUSHED; m.roughnessMap = BRUSHED; m.metalness = Math.max(m.metalness, 0.75); m.roughness = 0.55; }
   if (kind === 'grip') { m.map = KNURL; m.bumpMap = KNURL; m.bumpScale = 0.004; m.metalness = 0.2; m.roughness = 0.8; }
@@ -2630,7 +2735,7 @@ const sunLight = new THREE.DirectionalLight(0xfff0dd, 1.5); sunLight.position.se
 const fillLight = new THREE.DirectionalLight(0x8fa4ff, 0.35); fillLight.position.set(-0.5, -0.3, -0.6); space.add(fillLight);
 
 function nebulaTexture() {
-  const W = 2048, H = 1024, c = makeCanvas(W, H), g = c.getContext('2d'); g.fillStyle = '#04030b'; g.fillRect(0, 0, W, H);
+  const W = 2048, H = 1024, k = OMD.on ? 0.5 : 1, c = makeCanvas(W * k, H * k), g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#04030b'; g.fillRect(0, 0, W, H);
   const r = mulberry32(77);
   const band = g.createLinearGradient(0, 360, 0, 664); band.addColorStop(0, 'rgba(80,60,160,0)'); band.addColorStop(0.5, 'rgba(160,120,230,.32)'); band.addColorStop(1, 'rgba(80,60,160,0)');
   g.fillStyle = band; g.fillRect(0, 360, W, 304);
@@ -2697,7 +2802,7 @@ function buildPlanet(p) {
   const beacon = glowSprite('#ff4060', p.radius * 0.7, 0.9); beacon.position.y = p.radius * 1.3; beacon.visible = false; g.add(beacon);
   g.rotation.z = (hash3(p.id, 1, 2, 3) - 0.5) * 0.6;
   space.add(g);
-  p.g = g; p.mesh = mesh; p.dot = dot; p.beacon = beacon;
+  p.atmo = atmo; p.g = g; p.mesh = mesh; p.dot = dot; p.beacon = beacon;
 }
 PLANETS.forEach(buildPlanet);
 
@@ -2779,7 +2884,7 @@ const asteroids = (() => {
     mesh.instanceMatrix.needsUpdate = true;
   }
   update(0); space.add(mesh);
-  return { list, update, mesh };
+  return { list, update: OMD.on ? omdRocks(mesh, list) : update, mesh };
 })();
 
 /* Your ship */
@@ -2967,6 +3072,7 @@ function updateSpace(dt, time) {
     const camD = spaceCam.position.distanceTo(p.pos);
     p.dot.scale.setScalar(Math.max(p.radius * 2.6, camD * 0.02)); p.dot.material.opacity = smooth(p.radius * 4, p.radius * 12, camD) * (canLandOn(p) ? 0.95 : 0.3);
     p.mesh.rotation.y += dt * 0.02;
+    if (OMD.on) { p.mesh.visible = camD < p.radius * 80; p.atmo.visible = camD < p.radius * 14; } // far planets are just their glow dot
     const unsaved = p.boss && !save.saved.includes(p.id);
     p.beacon.visible = p.boss; p.beacon.material.color.set(unsaved ? '#ff4060' : '#5affc8'); p.beacon.material.opacity = 0.6 + 0.4 * Math.sin(time * 4);
   }
@@ -3526,7 +3632,10 @@ const PRIORITY = t => t >= B.ORE ? 9 : t === B.CAP ? 8 : t === B.WOOD ? 7 : t ==
 function buildMaterials() {
   const th = P.p.theme, mats = {};
   const terrain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04 });
-  terrain.onBeforeCompile = sh => {
+  terrain.onBeforeCompile = OMD.on ? sh => { // OMD mode: plain colours, only the glow is kept
+    sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    sh.fragmentShader = 'varying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;');
+  } : sh => {
     sh.vertexShader = 'attribute float glow;\nattribute float kind;\nvarying float vGlow;\nvarying float vKind;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow; vKind = kind; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = 'varying float vGlow;\nvarying float vKind;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + SURFACE_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 sdTint; float sdH = surfaceDetail(vWP, vWN, vKind, length(vViewPosition), sdTint); diffuseColor.rgb *= sdTint;')
@@ -3573,8 +3682,11 @@ function meshChunk(ci, cj, layerName = 'terrain') {
   const th = P.p.theme, x0 = ci * CH, z0 = cj * CH;
   // smoothed density over voxels [x0-2, x0+CH+1] x [-2, H] x [z0-2, z0+CH+1]
   const SX = CH + 4, SY = H + 3, SZ = CH + 4, ox = x0 - 2, oy = -2, oz = z0 - 2;
+  let any = false;
   const raw = new Float32Array(SX * SY * SZ), sd = new Float32Array(SX * SY * SZ), I = (x, y, z) => (x - ox) + (z - oz) * SX + (y - oy) * SX * SZ;
-  for (let y = oy; y < oy + SY; y++) for (let z = oz; z < oz + SZ; z++) for (let x = ox; x < ox + SX; x++) raw[I(x, y, z)] = densityAt(x, y, z);
+  for (let y = oy; y < oy + SY; y++) for (let z = oz; z < oz + SZ; z++) for (let x = ox; x < ox + SX; x++) if ((raw[I(x, y, z)] = densityAt(x, y, z))) any = true;
+  const key = layerName + ci + ',' + cj, old = P.chunks[key];
+  if (!any && !old) return; // nothing of this kind here (most chunks have no building pieces)
   const R = (x, y, z) => (x < ox || z < oz || y < oy || x >= ox + SX || z >= oz + SZ || y >= oy + SY) ? densityAt(x, y, z) : raw[I(x, y, z)];
   for (let y = oy + 1; y < oy + SY - 1; y++) for (let z = oz + 1; z < oz + SZ - 1; z++) for (let x = ox + 1; x < ox + SX - 1; x++) {
     let s = R(x, y, z) * 12, n = 12;
@@ -3637,7 +3749,6 @@ function meshChunk(ci, cj, layerName = 'terrain') {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(idxs);
   g.computeBoundingSphere();
-  const key = layerName + ci + ',' + cj, old = P.chunks[key];
   if (old) { P.scene.remove(old); old.geometry.dispose(); delete P.chunks[key]; }
   if (!idxs.length) return;
   const m = new THREE.Mesh(g, P.mats[layerName]); m.castShadow = layerName !== 'glass'; m.receiveShadow = true; if (layerName === 'glass') m.renderOrder = 2; P.scene.add(m); P.chunks[key] = m;
@@ -3675,7 +3786,7 @@ function crystalGeometry() {
 function buildCrystals() {
   if (!P || !P.world) return;
   if (!P.crystalGeo) {
-    P.crystalGeo = crystalGeometry();
+    P.crystalGeo = OMD.on ? new THREE.ConeGeometry(0.13, 0.68, 4, 1, true).translate(0, 0.34, 0) : crystalGeometry();
     P.crystalMat = itemSurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0, flatShading: true }), 'gem');
     P.crystalMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance += vColor * 0.55;\n#endif'); };
   }
@@ -3710,6 +3821,7 @@ function buildCrystals() {
   }
   im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
   P.scene.add(im); P.crystals = im;
+  if (OMD.on) omdCrystals(im, true);
 }
 
 function skyMaterial(top, bot) {
@@ -3726,7 +3838,8 @@ function enterPlanet(p, landNormal) {
   // sky, light, fog
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMaterial(th.skyTop, th.skyBot)); scene.add(sky); P.sky = sky;
   scene.fog = ['ocean', 'tropic'].includes(th.key) ? new THREE.Fog(th.skyBot, 45, 170) : new THREE.Fog(th.skyBot, 32, 110);
-  if (LITE.on) { scene.fog.near *= 0.6; scene.fog.far = 72; } // 2.1.2 lag reducer: see less far, draw less
+  if (LITE.on) { scene.fog.near *= 0.6; scene.fog.far = 72; }
+  if (OMD.on) { scene.fog.near = 20; scene.fog.far = OMD.FOG; } // 2.1.2 lag reducer: see less far, draw less
   scene.add(new THREE.HemisphereLight(th.skyTop, th.soil, 0.62));
   scene.add(new THREE.AmbientLight(th.skyBot, 0.14));
   const sun = new THREE.DirectionalLight(0xffeccc, 1.25); sun.position.set(W / 2 + 40, 80, D / 2 + 25); sun.target.position.set(W / 2, 0, D / 2);
@@ -3740,9 +3853,10 @@ function enterPlanet(p, landNormal) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xffffff, fog: false })));
   }
   P.clouds = [];
-  for (let i = 0, nc = LITE.on ? 4 : 14; i < nc; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
-  if (P.liq && !P.liq.dmg) { const lm = makeWater(P.liq, th); scene.add(lm); P.liqMesh = lm; }
+  for (let i = 0, nc = OMD.on ? 2 : LITE.on ? 4 : 14; i < nc; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
+  if (P.liq && !P.liq.dmg && !OMD.on) { const lm = makeWater(P.liq, th); scene.add(lm); P.liqMesh = lm; }
   else if (P.liq) { const lm = new THREE.Mesh(new THREE.PlaneGeometry(W + 120, D + 120), new THREE.MeshLambertMaterial({ color: P.liq.color, transparent: true, opacity: P.liq.dmg ? 0.92 : 0.7, emissive: P.liq.dmg ? new THREE.Color(P.liq.color) : new THREE.Color('#000'), emissiveIntensity: P.liq.dmg ? 0.8 : 0, side: THREE.DoubleSide })); lm.rotation.x = -Math.PI / 2; lm.position.set(W / 2, P.liq.y, D / 2); scene.add(lm); P.liqMesh = lm; }
+  if (OMD.on && P.liq && !P.liq.dmg) { P.liqMesh.material.color.multiplyScalar(0.32); P.liqMesh.material.opacity = 0.82; } // simple water: darker, so it stands out from the shore
   spawnFish(); spawnCritters();
   // rocket on the pad + workshop table
   const rocket = buildRocket(); rocket.scale.setScalar(0.85); rocket.position.set(P.spawn.x, P.spawn.y + 3.2 * 0.85 + 0.1, P.spawn.z); rocket.userData.flame.visible = rocket.userData.inner.visible = rocket.userData.eg.visible = false; scene.add(rocket); P.rocket = rocket;
@@ -4108,7 +4222,7 @@ function updatePlanet(dt, time) {
   // big worlds: the sun's shadow box follows you, and far-away land isn't drawn
   if (P.sun) { const sx = Math.round(PL.pos.x / 8) * 8, sz = Math.round(PL.pos.z / 8) * 8; P.sun.target.position.set(sx, 0, sz); P.sun.position.set(sx + 40, 80, sz + 25); }
   P.cullT = (P.cullT || 0) - dt;
-  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < (LITE.on ? 70 : 108); } }
+  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; if (OMD.on && P.crystals) omdCrystals(P.crystals); for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < (OMD.on ? OMD.CULL : LITE.on ? 70 : 108); } }
   // regen
   const regen = (time - PL.lastHit > 4 ? 3 : 0) + helperCount('farmer') * 1.2;
   if (PL.deadT <= 0) PL.hp = Math.min(PL.maxHp, PL.hp + regen * dt);
@@ -4149,12 +4263,12 @@ function buildFish(r) {
 function spawnFish() {
   P.fish = [];
   if (!P.liq || P.liq.dmg || !['ocean', 'tropic'].includes(P.p.theme.key)) return;
-  const r = mulberry32(P.p.seed + 4242);
-  for (let tries = 0; tries < 2000 && P.fish.length < 46; tries++) {
+  const r = mulberry32(P.p.seed + 4242), most = OMD.on ? 18 : 46;
+  for (let tries = 0; tries < 2000 && P.fish.length < most; tries++) {
     const x = 2 + r() * (W - 4), z = 2 + r() * (D - 4), dp = fishDeep(x, z); if (dp < 1.6) continue;
     // fish swim in little schools
     const n = 1 + Math.floor(r() * 4), head = r() * 6.28;
-    for (let k = 0; k < n && P.fish.length < 46; k++) {
+    for (let k = 0; k < n && P.fish.length < most; k++) {
       const g = buildFish(r), fx = x + (r() - 0.5) * 2, fz = z + (r() - 0.5) * 2;
       const fy = P.liq.y - 0.6 - r() * Math.max(0, fishDeep(fx, fz) - 1.4);
       g.position.set(fx, fy, fz); P.scene.add(g);
@@ -4244,7 +4358,7 @@ function spawnCritters() {
   P.critters = [];
   if (P.p.theme.key !== 'jungle') return;
   const r = mulberry32(P.p.seed + 9191), kinds = ['monkey', 'monkey', 'capybara', 'ocelot', 'ocelot', 'frog', 'frog', 'toucan'];
-  for (let tries = 0; tries < 800 && P.critters.length < 30; tries++) {
+  for (let tries = 0; tries < 800 && P.critters.length < (OMD.on ? 12 : 30); tries++) {
     const kind = kinds[Math.floor(r() * kinds.length)], x = 3 + r() * (W - 6), z = 3 + r() * (D - 6), y = critterGround(x, z);
     if (y === null || (P.vc && Math.hypot(x - P.vc.x, z - P.vc.z) < 12)) continue;
     const c = buildCritter(kind, r); c.g.position.set(x, c.fly ? y + 9 + r() * 6 : y, z); c.head = r() * 6.28; c.t = r() * 10; c.wait = r() * 3; c.cx = x; c.cz = z; c.alt = c.g.position.y;
@@ -5830,12 +5944,14 @@ const belts = (() => {
   } });
   space.add(mesh); space.add(rocks);
   // guard rocks join the normal asteroid list for crashes, but draw with their own mesh
+  const omdUpdate = OMD.on && omdRocks(rocks, rockList);
   function update(dt, time) {
     for (let i = 0; i < list.length; i++) {
       const t = list[i]; t.spin += dt * 1.5; q.setFromEuler(new THREE.Euler(0, t.spin, 0.3)); sc.setScalar(t.alive ? 6 + Math.sin(time * 3 + i) * 0.8 : 0.0001);
       m4.compose(t.pos, q, sc); mesh.setMatrixAt(i, m4); t.glow.visible = t.alive;
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (omdUpdate) { omdUpdate(dt); return; }
     for (let i = 0; i < rockList.length; i++) {
       const a = rockList[i]; a.rot.x += a.spin.x * dt; a.rot.y += a.spin.y * dt; q.setFromEuler(a.rot); sc.setScalar(a.alive ? a.size : 0.0001);
       m4.compose(a.pos, q, sc); rocks.setMatrixAt(i, m4);
@@ -8238,6 +8354,7 @@ $('bStart').addEventListener('click', () => {
 });
 $('bLite').addEventListener('click', () => { setLite(!LITE.on); toast(LITE.on ? 'Lag reducer ON: smoother game, simpler graphics.' : 'Lag reducer off: full graphics.', 'good'); });
 setLite(LITE.on);
+omdInit();
 $('bFriends').addEventListener('click', () => { $('lobbyBox').hidden = !$('lobbyBox').hidden; });
 $('bHost').addEventListener('click', () => { audioInit(); netHost(); });
 $('bJoin').addEventListener('click', () => { audioInit(); netJoin(); });

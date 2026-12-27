@@ -358,7 +358,10 @@ const PRIORITY = t => t >= B.ORE ? 9 : t === B.CAP ? 8 : t === B.WOOD ? 7 : t ==
 function buildMaterials() {
   const th = P.p.theme, mats = {};
   const terrain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04 });
-  terrain.onBeforeCompile = sh => {
+  terrain.onBeforeCompile = OMD.on ? sh => { // OMD mode: plain colours, only the glow is kept
+    sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+    sh.fragmentShader = 'varying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow;');
+  } : sh => {
     sh.vertexShader = 'attribute float glow;\nattribute float kind;\nvarying float vGlow;\nvarying float vKind;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow; vKind = kind; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = 'varying float vGlow;\nvarying float vKind;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + SURFACE_GLSL + sh.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 sdTint; float sdH = surfaceDetail(vWP, vWN, vKind, length(vViewPosition), sdTint); diffuseColor.rgb *= sdTint;')
@@ -405,8 +408,11 @@ function meshChunk(ci, cj, layerName = 'terrain') {
   const th = P.p.theme, x0 = ci * CH, z0 = cj * CH;
   // smoothed density over voxels [x0-2, x0+CH+1] x [-2, H] x [z0-2, z0+CH+1]
   const SX = CH + 4, SY = H + 3, SZ = CH + 4, ox = x0 - 2, oy = -2, oz = z0 - 2;
+  let any = false;
   const raw = new Float32Array(SX * SY * SZ), sd = new Float32Array(SX * SY * SZ), I = (x, y, z) => (x - ox) + (z - oz) * SX + (y - oy) * SX * SZ;
-  for (let y = oy; y < oy + SY; y++) for (let z = oz; z < oz + SZ; z++) for (let x = ox; x < ox + SX; x++) raw[I(x, y, z)] = densityAt(x, y, z);
+  for (let y = oy; y < oy + SY; y++) for (let z = oz; z < oz + SZ; z++) for (let x = ox; x < ox + SX; x++) if ((raw[I(x, y, z)] = densityAt(x, y, z))) any = true;
+  const key = layerName + ci + ',' + cj, old = P.chunks[key];
+  if (!any && !old) return; // nothing of this kind here (most chunks have no building pieces)
   const R = (x, y, z) => (x < ox || z < oz || y < oy || x >= ox + SX || z >= oz + SZ || y >= oy + SY) ? densityAt(x, y, z) : raw[I(x, y, z)];
   for (let y = oy + 1; y < oy + SY - 1; y++) for (let z = oz + 1; z < oz + SZ - 1; z++) for (let x = ox + 1; x < ox + SX - 1; x++) {
     let s = R(x, y, z) * 12, n = 12;
@@ -469,7 +475,6 @@ function meshChunk(ci, cj, layerName = 'terrain') {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.setIndex(idxs);
   g.computeBoundingSphere();
-  const key = layerName + ci + ',' + cj, old = P.chunks[key];
   if (old) { P.scene.remove(old); old.geometry.dispose(); delete P.chunks[key]; }
   if (!idxs.length) return;
   const m = new THREE.Mesh(g, P.mats[layerName]); m.castShadow = layerName !== 'glass'; m.receiveShadow = true; if (layerName === 'glass') m.renderOrder = 2; P.scene.add(m); P.chunks[key] = m;
@@ -507,7 +512,7 @@ function crystalGeometry() {
 function buildCrystals() {
   if (!P || !P.world) return;
   if (!P.crystalGeo) {
-    P.crystalGeo = crystalGeometry();
+    P.crystalGeo = OMD.on ? new THREE.ConeGeometry(0.13, 0.68, 4, 1, true).translate(0, 0.34, 0) : crystalGeometry();
     P.crystalMat = itemSurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, metalness: 0, flatShading: true }), 'gem');
     P.crystalMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\ntotalEmissiveRadiance += vColor * 0.55;\n#endif'); };
   }
@@ -542,6 +547,7 @@ function buildCrystals() {
   }
   im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
   P.scene.add(im); P.crystals = im;
+  if (OMD.on) omdCrystals(im, true);
 }
 
 function skyMaterial(top, bot) {
@@ -558,7 +564,8 @@ function enterPlanet(p, landNormal) {
   // sky, light, fog
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), skyMaterial(th.skyTop, th.skyBot)); scene.add(sky); P.sky = sky;
   scene.fog = ['ocean', 'tropic'].includes(th.key) ? new THREE.Fog(th.skyBot, 45, 170) : new THREE.Fog(th.skyBot, 32, 110);
-  if (LITE.on) { scene.fog.near *= 0.6; scene.fog.far = 72; } // 2.1.2 lag reducer: see less far, draw less
+  if (LITE.on) { scene.fog.near *= 0.6; scene.fog.far = 72; }
+  if (OMD.on) { scene.fog.near = 20; scene.fog.far = OMD.FOG; } // 2.1.2 lag reducer: see less far, draw less
   scene.add(new THREE.HemisphereLight(th.skyTop, th.soil, 0.62));
   scene.add(new THREE.AmbientLight(th.skyBot, 0.14));
   const sun = new THREE.DirectionalLight(0xffeccc, 1.25); sun.position.set(W / 2 + 40, 80, D / 2 + 25); sun.target.position.set(W / 2, 0, D / 2);
@@ -572,9 +579,10 @@ function enterPlanet(p, landNormal) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0xffffff, fog: false })));
   }
   P.clouds = [];
-  for (let i = 0, nc = LITE.on ? 4 : 14; i < nc; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
-  if (P.liq && !P.liq.dmg) { const lm = makeWater(P.liq, th); scene.add(lm); P.liqMesh = lm; }
+  for (let i = 0, nc = OMD.on ? 2 : LITE.on ? 4 : 14; i < nc; i++) { const c = glowSprite('#ffffff', 1, 0.5); c.material.blending = THREE.NormalBlending; c.scale.set(30 + Math.random() * 30, 8 + Math.random() * 5, 1); c.position.set(Math.random() * (W + 96) - 48, 48 + Math.random() * 10, Math.random() * 160 - 48); scene.add(c); P.clouds.push(c); }
+  if (P.liq && !P.liq.dmg && !OMD.on) { const lm = makeWater(P.liq, th); scene.add(lm); P.liqMesh = lm; }
   else if (P.liq) { const lm = new THREE.Mesh(new THREE.PlaneGeometry(W + 120, D + 120), new THREE.MeshLambertMaterial({ color: P.liq.color, transparent: true, opacity: P.liq.dmg ? 0.92 : 0.7, emissive: P.liq.dmg ? new THREE.Color(P.liq.color) : new THREE.Color('#000'), emissiveIntensity: P.liq.dmg ? 0.8 : 0, side: THREE.DoubleSide })); lm.rotation.x = -Math.PI / 2; lm.position.set(W / 2, P.liq.y, D / 2); scene.add(lm); P.liqMesh = lm; }
+  if (OMD.on && P.liq && !P.liq.dmg) { P.liqMesh.material.color.multiplyScalar(0.32); P.liqMesh.material.opacity = 0.82; } // simple water: darker, so it stands out from the shore
   spawnFish(); spawnCritters();
   // rocket on the pad + workshop table
   const rocket = buildRocket(); rocket.scale.setScalar(0.85); rocket.position.set(P.spawn.x, P.spawn.y + 3.2 * 0.85 + 0.1, P.spawn.z); rocket.userData.flame.visible = rocket.userData.inner.visible = rocket.userData.eg.visible = false; scene.add(rocket); P.rocket = rocket;
@@ -940,7 +948,7 @@ function updatePlanet(dt, time) {
   // big worlds: the sun's shadow box follows you, and far-away land isn't drawn
   if (P.sun) { const sx = Math.round(PL.pos.x / 8) * 8, sz = Math.round(PL.pos.z / 8) * 8; P.sun.target.position.set(sx, 0, sz); P.sun.position.set(sx + 40, 80, sz + 25); }
   P.cullT = (P.cullT || 0) - dt;
-  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < (LITE.on ? 70 : 108); } }
+  if (P.cullT <= 0 && P.chunks) { P.cullT = 0.4; if (OMD.on && P.crystals) omdCrystals(P.crystals); for (const k in P.chunks) { const m = P.chunks[k]; if (!m) continue; const mm = /(\d+),(\d+)$/.exec(k), a = +mm[1], b = +mm[2]; m.visible = Math.hypot((a + 0.5) * CH - PL.pos.x, (b + 0.5) * CH - PL.pos.z) < (OMD.on ? OMD.CULL : LITE.on ? 70 : 108); } }
   // regen
   const regen = (time - PL.lastHit > 4 ? 3 : 0) + helperCount('farmer') * 1.2;
   if (PL.deadT <= 0) PL.hp = Math.min(PL.maxHp, PL.hp + regen * dt);
@@ -981,12 +989,12 @@ function buildFish(r) {
 function spawnFish() {
   P.fish = [];
   if (!P.liq || P.liq.dmg || !['ocean', 'tropic'].includes(P.p.theme.key)) return;
-  const r = mulberry32(P.p.seed + 4242);
-  for (let tries = 0; tries < 2000 && P.fish.length < 46; tries++) {
+  const r = mulberry32(P.p.seed + 4242), most = OMD.on ? 18 : 46;
+  for (let tries = 0; tries < 2000 && P.fish.length < most; tries++) {
     const x = 2 + r() * (W - 4), z = 2 + r() * (D - 4), dp = fishDeep(x, z); if (dp < 1.6) continue;
     // fish swim in little schools
     const n = 1 + Math.floor(r() * 4), head = r() * 6.28;
-    for (let k = 0; k < n && P.fish.length < 46; k++) {
+    for (let k = 0; k < n && P.fish.length < most; k++) {
       const g = buildFish(r), fx = x + (r() - 0.5) * 2, fz = z + (r() - 0.5) * 2;
       const fy = P.liq.y - 0.6 - r() * Math.max(0, fishDeep(fx, fz) - 1.4);
       g.position.set(fx, fy, fz); P.scene.add(g);
@@ -1076,7 +1084,7 @@ function spawnCritters() {
   P.critters = [];
   if (P.p.theme.key !== 'jungle') return;
   const r = mulberry32(P.p.seed + 9191), kinds = ['monkey', 'monkey', 'capybara', 'ocelot', 'ocelot', 'frog', 'frog', 'toucan'];
-  for (let tries = 0; tries < 800 && P.critters.length < 30; tries++) {
+  for (let tries = 0; tries < 800 && P.critters.length < (OMD.on ? 12 : 30); tries++) {
     const kind = kinds[Math.floor(r() * kinds.length)], x = 3 + r() * (W - 6), z = 3 + r() * (D - 6), y = critterGround(x, z);
     if (y === null || (P.vc && Math.hypot(x - P.vc.x, z - P.vc.z) < 12)) continue;
     const c = buildCritter(kind, r); c.g.position.set(x, c.fly ? y + 9 + r() * 6 : y, z); c.head = r() * 6.28; c.t = r() * 10; c.wait = r() * 3; c.cx = x; c.cz = z; c.alt = c.g.position.y;

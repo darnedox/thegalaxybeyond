@@ -117,12 +117,14 @@ const belts = (() => {
   } });
   space.add(mesh); space.add(rocks);
   // guard rocks join the normal asteroid list for crashes, but draw with their own mesh
+  const omdUpdate = OMD.on && omdRocks(rocks, rockList);
   function update(dt, time) {
     for (let i = 0; i < list.length; i++) {
       const t = list[i]; t.spin += dt * 1.5; q.setFromEuler(new THREE.Euler(0, t.spin, 0.3)); sc.setScalar(t.alive ? 6 + Math.sin(time * 3 + i) * 0.8 : 0.0001);
       m4.compose(t.pos, q, sc); mesh.setMatrixAt(i, m4); t.glow.visible = t.alive;
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (omdUpdate) { omdUpdate(dt); return; }
     for (let i = 0; i < rockList.length; i++) {
       const a = rockList[i]; a.rot.x += a.spin.x * dt; a.rot.y += a.spin.y * dt; q.setFromEuler(a.rot); sc.setScalar(a.alive ? a.size : 0.0001);
       m4.compose(a.pos, q, sc); rocks.setMatrixAt(i, m4);

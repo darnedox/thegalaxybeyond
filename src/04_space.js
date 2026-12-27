@@ -7,7 +7,7 @@ const sunLight = new THREE.DirectionalLight(0xfff0dd, 1.5); sunLight.position.se
 const fillLight = new THREE.DirectionalLight(0x8fa4ff, 0.35); fillLight.position.set(-0.5, -0.3, -0.6); space.add(fillLight);
 
 function nebulaTexture() {
-  const W = 2048, H = 1024, c = makeCanvas(W, H), g = c.getContext('2d'); g.fillStyle = '#04030b'; g.fillRect(0, 0, W, H);
+  const W = 2048, H = 1024, k = OMD.on ? 0.5 : 1, c = makeCanvas(W * k, H * k), g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#04030b'; g.fillRect(0, 0, W, H);
   const r = mulberry32(77);
   const band = g.createLinearGradient(0, 360, 0, 664); band.addColorStop(0, 'rgba(80,60,160,0)'); band.addColorStop(0.5, 'rgba(160,120,230,.32)'); band.addColorStop(1, 'rgba(80,60,160,0)');
   g.fillStyle = band; g.fillRect(0, 360, W, 304);
@@ -74,7 +74,7 @@ function buildPlanet(p) {
   const beacon = glowSprite('#ff4060', p.radius * 0.7, 0.9); beacon.position.y = p.radius * 1.3; beacon.visible = false; g.add(beacon);
   g.rotation.z = (hash3(p.id, 1, 2, 3) - 0.5) * 0.6;
   space.add(g);
-  p.g = g; p.mesh = mesh; p.dot = dot; p.beacon = beacon;
+  p.atmo = atmo; p.g = g; p.mesh = mesh; p.dot = dot; p.beacon = beacon;
 }
 PLANETS.forEach(buildPlanet);
 
@@ -156,7 +156,7 @@ const asteroids = (() => {
     mesh.instanceMatrix.needsUpdate = true;
   }
   update(0); space.add(mesh);
-  return { list, update, mesh };
+  return { list, update: OMD.on ? omdRocks(mesh, list) : update, mesh };
 })();
 
 /* Your ship */
